@@ -1,0 +1,81 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "mascotas",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "eliminado", "order": "ASCENDING" },
+        { "fieldPath": "disponible_cruza", "order": "ASCENDING" },
+        { "fieldPath": "pedigri.estado", "order": "ASCENDING" },
+        { "fieldPath": "raza_id", "order": "ASCENDING" },
+        { "fieldPath": "sexo", "order": "ASCENDING" },
+        { "fieldPath": "geohash", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "mascotas",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "eliminado", "order": "ASCENDING" },
+        { "fieldPath": "disponible_cruza", "order": "ASCENDING" },
+        { "fieldPath": "pedigri.estado", "order": "ASCENDING" },
+        { "fieldPath": "creado_en", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "mascotas",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "eliminado", "order": "ASCENDING" },
+        { "fieldPath": "disponible_cruza", "order": "ASCENDING" },
+        { "fieldPath": "pedigri.estado", "order": "ASCENDING" },
+        { "fieldPath": "raza_id", "order": "ASCENDING" },
+        { "fieldPath": "creado_en", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "mascotas",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "dueno_id", "order": "ASCENDING" },
+        { "fieldPath": "eliminado", "order": "ASCENDING" },
+        { "fieldPath": "creado_en", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "mascotas",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "pedigri.estado", "order": "ASCENDING" },
+        { "fieldPath": "actualizado_en", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "matches",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "participantes_duenos", "arrayConfig": "CONTAINS" },
+        { "fieldPath": "estado", "order": "ASCENDING" },
+        { "fieldPath": "actualizado_en", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "reportes_cruzas",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "participantes_duenos", "arrayConfig": "CONTAINS" },
+        { "fieldPath": "creado_en", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "usuarios",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "rol", "order": "ASCENDING" },
+        { "fieldPath": "estado", "order": "ASCENDING" },
+        { "fieldPath": "creado_en", "order": "ASCENDING" }
+      ]
+    }
+  ],
+  "fieldOverrides": []
+}

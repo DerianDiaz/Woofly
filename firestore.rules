@@ -1,0 +1,79 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return signedIn() && request.auth.token.rol == 'admin';
+    }
+
+    match /usuarios/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow write: if false;
+
+      match /notificaciones/{notifId} {
+        allow read: if signedIn() && request.auth.uid == uid;
+        allow update: if signedIn()
+          && request.auth.uid == uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['leida'])
+          && request.resource.data.leida is bool;
+        allow create, delete: if false;
+      }
+    }
+
+    match /mascotas/{mascotaId} {
+      allow read: if signedIn() && (resource.data.dueno_id == request.auth.uid || isAdmin());
+      allow write: if false;
+
+      match /revisiones/{revId} {
+        allow read: if signedIn() && (
+          get(/databases/$(database)/documents/mascotas/$(mascotaId)).data.dueno_id == request.auth.uid
+          || resource.data.veterinario_id == request.auth.uid
+          || isAdmin()
+        );
+        allow write: if false;
+      }
+    }
+
+    match /matches/{matchId} {
+      allow read: if signedIn() && (
+        request.auth.uid in resource.data.participantes_duenos || isAdmin()
+      );
+      allow write: if false;
+
+      match /mensajes/{mensajeId} {
+        allow read: if signedIn() &&
+          request.auth.uid in get(/databases/$(database)/documents/matches/$(matchId)).data.participantes_duenos;
+        allow write: if false;
+      }
+    }
+
+    match /reportes_cruzas/{reporteId} {
+      allow read: if signedIn() && (
+        request.auth.uid in resource.data.participantes_duenos || isAdmin()
+      );
+      allow write: if false;
+    }
+
+    match /catalogo_razas/{razaId} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
+    match /estadisticas/{docId} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
+    match /estadisticas_ciudad/{docId} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
