@@ -23,7 +23,7 @@ Capas: **API** = middleware/servicio en servidor · **BD** = Firestore Rules · 
 | **RN-01** | El correo debe ser único; su verificación se exige para operar en producción. En desarrollo local puede omitirse explícitamente con `REQUIRE_VERIFIED_EMAIL=false` y `VITE_REQUIRE_VERIFIED_EMAIL=false`. Contraseña de mínimo 8 caracteres con al menos una letra y un número. | API + Auth | **P0** |
 | **RN-02** | Toda cuenta registrada es `usuario`. `perfil_criador` puede describir al usuario, pero no cambia permisos ni requiere campos adicionales. No existe registro público de administradores. | API | **P0** |
 | **RN-03** | Solo existen los roles `usuario` y `admin`. El rol se asigna solo en el servidor (`custom claims` + `usuarios/{uid}.rol`); el registro siempre establece `usuario`. Ninguna petición del cliente puede establecer o cambiar `rol` o `estado`. | API + BD | **P0** |
-| **RN-04** | Una cuenta `suspendido` no puede escribir nada; sus mascotas se ocultan de Explorar y sus solicitudes pendientes pasan a `cancelado`. | API | **P1** |
+| **RN-04** | Una cuenta `suspendido` no puede operar; sus mascotas se ocultan de Explorar y sus solicitudes pendientes pasan a `cancelado`. La suspensión/reactivación solo la puede ejecutar un admin y requiere motivo auditado. | API | **P1** |
 | **RN-05** | La ubicación (`ciudad`, `estado`) es obligatoria. Se guarda con `geohash`; a otros usuarios solo se muestra distancia aproximada redondeada en km, nunca coordenadas exactas. | API + UI | **P0** |
 | **RN-06** | El teléfono y el correo de un dueño solo son visibles para la contraparte de un match en estado `match_confirmado` o `cruza_realizada`. | API + BD | **P0** |
 
@@ -39,7 +39,7 @@ Capas: **API** = middleware/servicio en servidor · **BD** = Firestore Rules · 
 | **RN-12** | Borrado lógico: mascotas, matches, reportes y mensajes no se eliminan físicamente (`eliminado: true` con fecha y autor). Una mascota con solicitud o match activo (`like_enviado`/`match_confirmado`) no puede archivarse. | API | **P0** |
 | **RN-13** | El pedigrí exige `numero_registro` con formato válido, `entidad_emisora` del catálogo y certificado PDF o JPG/JPEG; al subirlo pasa a estado `pendiente`. | API | **P0** |
 | **RN-14** | Solo un `admin` puede marcar un pedigrí como `verificado` o `rechazado`; el rechazo exige `motivo_rechazo` de al menos 10 caracteres. | API + BD | **P0** |
-| **RN-15** | Si se modifica `raza_id`, `sexo`, `fecha_nacimiento`, `numero_registro` o el certificado PDF/JPG de un perro `verificado`, vuelve a `pendiente` y sale de Explorar hasta ser revisado de nuevo. | API | **P0** |
+| **RN-15** | Si cambia raza, sexo, fecha de nacimiento, número o certificado del pedigrí, o los datos de salud de un perro verificado, vuelve a pendiente, se oculta de Explorar y requiere una nueva revisión administrativa. | API | **P0** |
 | **RN-16** | Un `numero_registro` de pedigrí no puede repetirse en la plataforma (garantizado mediante índice único `registros_pedigri/{numeroNormalizado}` dentro de una transacción). | API (transacción) | **P0** |
 | **RN-17** | Solo aparecen en Explorar las mascotas activas (`eliminado: false`), con `pedigri.estado === 'verificado'`, `disponible_cruza: true` y cuyo dueño esté `activo`. | API | **P0** |
 
@@ -71,8 +71,8 @@ Capas: **API** = middleware/servicio en servidor · **BD** = Firestore Rules · 
 | :--- | :--- | :--- | :---: |
 | **RN-30** | **Aplazada:** la autorización de profesionales y las revisiones veterinarias quedan fuera del alcance actual; no hay rutas ni rol veterinario habilitados. | Futuro | — |
 | **RN-31** | Toda acción administrativa vigente (verificar/rechazar pedigrí, suspender/reactivar usuario, resolver disputa) se guarda en `auditoria`, escrita solo por el servidor e inmutable. | API + BD | **P0** |
-| **RN-32** | Un `admin` no puede suspenderse a sí mismo ni quitarse el rol si es el último administrador activo. | API | **P1** |
-| **RN-33** | Las estadísticas públicas son agregadas (contadores en `estadisticas/*`) y no exponen datos personales; `tasa_match = matches_confirmados / solicitudes_enviadas` por ciudad. | API | **P0** |
+| **RN-32** | Un `admin` no puede suspenderse a sí mismo ni suspender al último administrador activo. | API | **P1** |
+| **RN-33** | La landing puede mostrar únicamente totales globales resumidos de solicitudes, matches y cruzas. Las estadísticas internas (pedigríes verificados/pendientes, tasas por ciudad y desgloses por raza o periodo) son exclusivas de `admin`; la API y las reglas de Firestore deben impedir el acceso de `usuario`. No se exponen datos personales. | API + BD | **P0** |
 | **RN-34** | Se notifica al destinatario en: solicitud recibida, aceptada/rechazada, pedigrí verificado/rechazado, reporte por confirmar, nuevo mensaje y solicitud por expirar. Cada notificación solo la lee su destinatario. | API + BD | **P0** |
 
 ---
@@ -110,7 +110,7 @@ stateDiagram-v2
 
 | Entidad | Estados Válidos | Notas |
 | :--- | :--- | :--- |
-| **Pedigrí (`mascotas.pedigri.estado`)** | `sin_documento` -> `pendiente` -> `verificado` \| `rechazado` | `rechazado` vuelve a `pendiente` al subir nuevo PDF/JPG. Cambios sensibles en `verificado` regresan a `pendiente` (`RN-15`). |
+| **Pedigrí (`mascotas.pedigri.estado`)** | `sin_documento` -> `pendiente` -> `verificado` \| `rechazado` | Rechazado vuelve a pendiente al subir un documento. Los cambios de identidad, pedigrí o salud en un perfil verificado regresan a pendiente (RN-15). |
 | **Mascota** | `activa` (`eliminado: false`) -> `archivada` (`eliminado: true`) | Nunca se elimina físicamente (`RN-12`). |
 | **Usuario** | `activo` \| `suspendido` | Suspender oculta perros y cancela solicitudes pendientes (`RN-04`). |
 | **Reporte de cruza** | `pendiente_confirmacion` -> `confirmada` -> `camada_registrada` \| `disputada` | Disputas resueltas por `admin` (`P1`). |
@@ -126,7 +126,7 @@ stateDiagram-v2
 | `RN-01` | `server/middleware/auth.js` -> `requireAuth()` | `tests/api/usuarios.auth.test.js` | Producción bloquea correo no verificado (`403 RN-01`); la omisión solo funciona en desarrollo con variables explícitas |
 | `RN-02`, `RN-03` | `server/schemas/usuariosSchema.js` + `server/services/usuariosService.js` -> `crearPerfilUsuario()` | `tests/api/usuarios.auth.test.js` | Registro crea usuario con rol `usuario`; intentar enviar rol o tipo de cuenta se rechaza por esquema estricto |
 | `RN-03` | `server/schemas/usuariosSchema.js` (`.strict()`) + `server/services/usuariosService.js` -> `crearPerfilUsuario()` | `tests/api/usuarios.auth.test.js` | Enviar `rol: "admin"` en `POST /api/usuarios/me` -> `400` |
-| `RN-04` | `server/middleware/auth.js` -> `requireAuth()` | `tests/api/usuarios.auth.test.js` | Usuario con `estado: suspendido` consulta `/api/usuarios/me` -> `403 RN-04` |
+| `RN-04` | `server/middleware/auth.js` -> `requireAuth()`; `server/services/adminService.js` -> `actualizarEstadoUsuarioAdmin()` | `tests/api/usuarios.auth.test.js` | Cuenta suspendida recibe `403`, queda oculta de Explorar y sus solicitudes pendientes se cancelan |
 | `RN-05` | `server/lib/geo.js` + `server/services/usuariosService.js` -> `actualizarPerfilPropio()` | `tests/api/usuarios.auth.test.js` | Actualizar ciudad en `P-12` recalcula `geohash` |
 | `RN-06` | `server/services/usuariosService.js` -> `obtenerPerfilPublico()` | `tests/api/usuarios.auth.test.js` | `GET /api/usuarios/:id/perfil-publico` omite `telefono` y `email` |
 | `RN-07` | `server/services/mascotasService.js` -> `assertPropietarioOAdmin()` | `tests/api/mascotas.test.js` | `PATCH`/`DELETE /api/mascotas/:id` de mascota ajena -> `404` |
@@ -137,14 +137,20 @@ stateDiagram-v2
 | `RN-12` | `server/services/mascotasService.js` -> `archivarMascota()` | `tests/api/mascotas.test.js` | `DELETE /api/mascotas/:id` marca `eliminado: true`; bloquea con `409` si hay match activo |
 | `RN-13` | `server/schemas/mascotasSchema.js` + `registrarPedigri()` | `tests/api/mascotas.test.js` | Subir pedigrí PDF/JPG válido lo deja en `estado: pendiente` |
 | `RN-14` | `server/services/adminService.js` -> `dictaminarPedigri()` | `tests/api/mascotas.test.js` | Usuario no admin -> `403`; rechazo <10 chars -> `400`; admin aprueba -> `200` |
-| `RN-15` | `server/services/mascotasService.js` -> `editarMascota()` | `tests/api/mascotas.test.js` | Cambiar `raza_id` en perro verificado reinicia `pedigri.estado` a `pendiente` |
+| `RN-15` | `server/services/mascotasService.js` -> `editarMascota()` | `tests/api/mascotas.test.js` | Cambiar identidad o datos de salud en un perro verificado reinicia `pedigri.estado` a `pendiente`, lo oculta de Explorar y actualiza contadores |
 | `RN-16` | `server/services/mascotasService.js` -> `registrarPedigri()` (transacción `registros_pedigri`) | `tests/api/mascotas.test.js` | Registrar número de pedigrí duplicado -> `409 RN-16` |
 | `RN-17` | `server/services/mascotasService.js` -> `cambiarDisponibilidad()`, `obtenerDetalleMascota()`; `server/services/explorarService.js` -> `listarCandidatosExplorar()` | `tests/api/mascotas.test.js` | `GET /api/explorar` omite perros propios, archivados, no disponibles, no verificados y de responsables inactivos |
-| `RN-18`..`RN-25` | *(Pendiente implementación en servidor)* | *(Pendiente)* | Explorar, solicitudes y chat tienen flujo local; aún no aplican reglas en backend |
-| `RN-26`..`RN-29` | *(Pendiente implementación en servidor)* | *(Pendiente)* | Reporte y confirmación se pueden recorrer localmente; camada, valoración y PDF siguen pendientes |
+| `RN-18`..`RN-20`, `RN-22`..`RN-25`, `RN-34` (eventos de match/chat) | `server/services/matchesService.js` -> `crearSolicitudMatch()`, `aceptarSolicitudMatch()`, `rechazarSolicitudMatch()`, `cancelarMatch()`, `listarMensajesMatch()`, `enviarMensajeMatch()`; `server/routes/matches.js` | Pendiente de pruebas automatizadas | API y pantallas cloud conectadas. Verificar con dos cuentas: compatibilidad, límites, rechazo, aceptación, permisos de cancelación, acceso al chat y notificación. `RN-23` controla padres compartidos y parentesco directo registrado; `RN-24` consulta reportes confirmados de los últimos 12 meses. |
+| `RN-21` | `aceptarSolicitudMatch()` marca como expirada una solicitud vencida al intentar aceptarla; tarea programada diaria pendiente | Pendiente | La expiración se detecta al aceptar; todavía no se cierran y notifican solicitudes vencidas en segundo plano |
+| `RN-26` | `server/services/reportesService.js` -> `crearReporteCruza()`, `responderReporteCruza()` | Pendiente de pruebas automatizadas | Participante registra fecha no futura; la otra persona confirma y el match cambia a `cruza_realizada`. Se puede disputar con motivo; la resolución administrativa sigue pendiente. |
+| `RN-27` | `server/services/reportesService.js` -> `registrarCamada()` | Pendiente | Registro de camada tras 55 días |
+| `RN-28` | `server/services/reportesService.js` -> `valorarReporteCruza()`; `server/routes/reportes.js`; `src/pages/CruzasPage.jsx` | Pendiente de pruebas automatizadas | Solo participantes de reporte confirmado; una valoración por dueño, 1–5 estrellas y comentario de hasta 300 caracteres. La reputación pública aparece desde 3 valoraciones. |
+| `RN-29` | Pendiente: ficha técnica PDF | Pendiente | Fuera de este bloque funcional |
 | `RN-30` | Aplazada; sin rutas activas | — | Fuera del alcance de la versión actual |
-| `RN-31` | `server/services/adminService.js` -> `dictaminarPedigri()` | `tests/api/admin.test.js`, `tests/api/mascotas.test.js` | Acciones administrativas auditadas en `auditoria` |
-| `RN-32`..`RN-34` | *(Pendiente Fase 7–8)* | *(Pendiente Fase 7–8)* | Protección último admin, estadísticas agregadas y notificaciones completas |
+| `RN-31` | `server/services/adminService.js` -> `dictaminarPedigri()`, `actualizarEstadoUsuarioAdmin()`; `server/routes/admin.js` -> consulta de auditoría | `tests/api/admin.test.js`, `tests/api/mascotas.test.js` | P-16 muestra las últimas 20 acciones; suspender/reactivar usuario guarda actor, estado anterior, estado nuevo y motivo |
+| `RN-32` | `server/services/adminService.js` -> `actualizarEstadoUsuarioAdmin()` | Pendiente de pruebas automatizadas | Impide suspenderse y suspender al último admin activo |
+| `RN-33` | `server/lib/estadisticas.js`, `server/services/estadisticasService.js`, `server/routes/estadisticas.js`; contadores actualizados en matches, reportes y verificación de pedigrí | Pendiente de pruebas automatizadas | La landing muestra totales resumidos; solo admin ve pedigríes y desgloses por ciudad, raza o periodo; Firestore deniega lectura directa a usuarios |
+| `RN-34` | `server/services/notificacionesService.js`, `server/routes/notificaciones.js`, `src/components/NotificacionesMenu.jsx`; notificaciones transaccionales de matches y reportes | Pendiente de pruebas automatizadas | Campana lista y marca como leídas solo las notificaciones del usuario autenticado; eventos de pedigrí permanecen conectados |
 
 ### Estado del prototipo local de pantallas
 

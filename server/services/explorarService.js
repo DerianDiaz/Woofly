@@ -44,9 +44,17 @@ export async function listarCandidatosExplorar(db, uid, { raza_id, limit = 30 } 
           descripcion: mascota.descripcion || '',
           ciudad: mascota.ciudad || dueno.ubicacion?.ciudad || '',
           fotos: fotos.map(({ url, principal }) => ({ url, principal: principal === true })),
-          pedigri: { estado: 'verificado' },
+          pedigri: {
+            estado: mascota.pedigri?.estado || 'verificado',
+            numero_registro: mascota.pedigri?.numero_registro || '',
+            entidad_emisora: mascota.pedigri?.entidad_emisora || '',
+            padre_registro: mascota.pedigri?.padre_registro || '',
+            madre_registro: mascota.pedigri?.madre_registro || '',
+          },
+          salud: mascota.salud || null,
           disponible_cruza: true,
           dueno_nombre: mascota.dueno_nombre || dueno.nombre || 'Responsable Woofly',
+          dueno_reputacion: dueno.reputacion?.total >= 3 ? dueno.reputacion : { promedio: null, total: 0 },
         };
       })
   );

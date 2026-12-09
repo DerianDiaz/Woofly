@@ -111,6 +111,7 @@ export async function obtenerPerfilPublico(db, uid) {
     throw new AppError('NO_ENCONTRADO', 'Usuario no encontrado.', 404);
   }
   const u = snap.data();
+  const reputacion = u.reputacion || { promedio: 0, total: 0 };
 
   // [RN-06] Nunca exponer teléfono ni correo en perfil público
   return {
@@ -119,6 +120,6 @@ export async function obtenerPerfilPublico(db, uid) {
     perfil_criador: u.perfil_criador === true,
     ciudad: u.ubicacion?.ciudad || '',
     estado: u.ubicacion?.estado || '',
-    reputacion: u.reputacion || { promedio: 0, total: 0 },
+    reputacion: reputacion.total >= 3 ? reputacion : { promedio: null, total: 0 },
   };
 }

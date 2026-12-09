@@ -78,8 +78,14 @@ export default function MascotaFormPage() {
       };
 
       if (isEdit) {
-        await apiFetch(`/mascotas/${mascotaId}`, { method: 'PATCH', body: JSON.stringify(body) });
-        setMsg('Datos actualizados (si estaba verificada y cambiaste raza/sexo/fecha, vuelve a pendiente).');
+        const actualizada = await apiFetch(`/mascotas/${mascotaId}`, { method: 'PATCH', body: JSON.stringify(body) });
+        const vacunaGuardada = actualizada.salud?.vacunas?.find((vacuna) => vacuna.nombre?.toLowerCase().includes('rabia'));
+        if (vacunaGuardada?.fecha !== fechaRabia) {
+          throw new Error(`No se confirmó la nueva fecha de vacuna. Fecha guardada: ${vacunaGuardada?.fecha || 'sin fecha'}.`);
+        }
+        setMsg(actualizada.pedigri?.estado === 'pendiente' && actualizada.pedigri?.motivo_revision === 'salud_actualizada'
+          ? `Vacuna antirrábica guardada: ${vacunaGuardada.fecha}. El pedigrí pasó a revisión administrativa y la mascota estará oculta de Explorar hasta que se apruebe.`
+          : `Vacuna antirrábica guardada: ${vacunaGuardada.fecha}. Continúa para finalizar o añadir fotos.`);
         setPaso(4);
         return;
       } else {
@@ -120,6 +126,7 @@ export default function MascotaFormPage() {
       if (certificadoFile) fd.append('archivo', certificadoFile);
 
       await apiFetch(`/mascotas/${mascotaId}/pedigri`, { method: 'POST', body: fd });
+      setCertificadoFile(null);
       setMsg('Pedigrí enviado a revisión administrativa (estado: pendiente).');
       setPaso(4);
     } catch (error) {
@@ -275,7 +282,7 @@ export default function MascotaFormPage() {
               checked={desparasitado}
               onChange={(e) => setDesparasitado(e.target.checked)}
             />
-            Desparasitado vigente (RN-11)
+            Desparasitado vigente
           </label>
           <button
             type="submit"
@@ -288,7 +295,7 @@ export default function MascotaFormPage() {
       )}
 
       {paso === 3 && (
-        <form onSubmit={subirPedigri} className="space-y-3">
+        <form key="paso-pedigri" onSubmit={subirPedigri} className="space-y-3">
           {!mascotaId && (
             <p className="text-xs text-amber-700">Primero guarda el Paso 2 para crear la mascota.</p>
           )}
@@ -318,6 +325,7 @@ export default function MascotaFormPage() {
             </label>
             <input
               type="file"
+              key="certificado-pedigri"
               accept="application/pdf,image/jpeg,.pdf,.jpg,.jpeg"
               required
               onChange={(e) => {
@@ -334,7 +342,7 @@ export default function MascotaFormPage() {
               className="text-xs"
             />
           </div>
-          <p className="text-[11px] text-slate-500">Un administrador revisará tu documento (RN-14).</p>
+          <p className="text-[11px] text-slate-500">Un administrador revisará tu documento.</p>
           <button
             type="submit"
             disabled={saving || !mascotaId}
@@ -346,7 +354,11 @@ export default function MascotaFormPage() {
       )}
 
       {paso === 4 && (
-        <form onSubmit={subirFotos} className="space-y-3">
+        <form key="paso-fotos" onSubmit={subirFotos} className="space-y-3">
+          <div>
+            <h2 className="text-base font-bold text-marino">Sube una foto de tu perro</h2>
+            <p className="mt-1 text-xs text-slate-500">Esta sección es para fotos del perro, no para el certificado de pedigrí.</p>
+          </div>
           <label className="block text-xs font-semibold text-slate-600">
             {isEdit
               ? `Agrega fotos (hay ${fotosExistentes} de 6; JPG/PNG/WebP, máximo 5 MB c/u)`
@@ -354,6 +366,7 @@ export default function MascotaFormPage() {
           </label>
           <input
             type="file"
+            key="fotos-del-perro"
             accept="image/jpeg,image/png,image/webp"
             multiple
             required={!isEdit || fotosExistentes === 0}

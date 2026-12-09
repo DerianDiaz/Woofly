@@ -11,7 +11,7 @@ const fechaIsoSchema = z
     const hace20Anios = new Date();
     hace20Anios.setFullYear(hoy.getFullYear() - 20);
     return fecha <= hoy && fecha >= hace20Anios;
-  }, 'La fecha de nacimiento no puede ser futura ni mayor a 20 años (RN-08).');
+  }, 'La fecha de nacimiento no puede ser futura ni mayor a 20 años.');
 
 const vacunaSchema = z
   .object({
@@ -67,7 +67,7 @@ export const registrarPedigriSchema = z
       .trim()
       .min(4)
       .max(40)
-      .regex(/^[A-Za-z0-9-]+$/, 'El número de registro solo admite letras, números y guiones (RN-13).'),
+      .regex(/^[A-Za-z0-9-]+$/, 'El número de registro solo admite letras, números y guiones.'),
     entidad_emisora: z.string().trim().min(2).max(80),
     padre_registro: z.string().trim().max(40).optional().default(''),
     madre_registro: z.string().trim().max(40).optional().default(''),
@@ -88,7 +88,7 @@ export const dictamenPedigriSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['motivo_rechazo'],
-        message: 'Al rechazar un pedigrí debes indicar un motivo de al menos 10 caracteres (RN-14).',
+        message: 'Al rechazar un pedigrí debes indicar un motivo de al menos 10 caracteres.',
       });
     }
   });

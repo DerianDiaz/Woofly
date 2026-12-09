@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Heart, PawPrint, Plus } from 'lucide-react';
 import { apiFetch } from '../lib/api.js';
+import MascotaDetallePage from './MascotaDetallePage.jsx';
 
 const BADGE = {
   verificado: 'bg-emerald-50 text-emerald-700 border-emerald-200',
@@ -14,17 +15,26 @@ export default function MascotasPage() {
   const [mascotas, setMascotas] = useState([]);
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState({ type: '', text: '' });
+  const [detalleMascota, setDetalleMascota] = useState(null);
+  const cargandoRef = useRef(false);
 
-  const cargar = () => {
-    setLoading(true);
+  const cargar = (silencioso = false) => {
+    if (cargandoRef.current) return;
+    cargandoRef.current = true;
+    if (!silencioso) setLoading(true);
     apiFetch('/mascotas/mias')
       .then((data) => setMascotas(data || []))
       .catch((err) => setMsg({ type: 'err', text: err.message }))
-      .finally(() => setLoading(false));
+      .finally(() => {
+        cargandoRef.current = false;
+        setLoading(false);
+      });
   };
 
   useEffect(() => {
     cargar();
+    const intervalo = window.setInterval(() => cargar(true), 15000);
+    return () => window.clearInterval(intervalo);
   }, []);
 
   const toggleDisponibilidad = async (m) => {
@@ -39,17 +49,17 @@ export default function MascotasPage() {
       );
       setMsg({ type: 'ok', text: `Disponibilidad de ${m.nombre} actualizada.` });
     } catch (err) {
-      setMsg({ type: 'err', text: `${err.codigo ? `[${err.codigo}] ` : ''}${err.message}` });
+      setMsg({ type: 'err', text: err.message });
     }
   };
 
   const archivar = async (m) => {
-    if (!window.confirm(`¿Archivar a ${m.nombre}? (Borrado lógico RN-12)`)) return;
+    if (!window.confirm(`¿Archivar a ${m.nombre}?`)) return;
     setMsg({ type: '', text: '' });
     try {
       await apiFetch(`/mascotas/${m.mascota_id}`, { method: 'DELETE' });
       setMascotas((prev) => prev.filter((x) => x.mascota_id !== m.mascota_id));
-      setMsg({ type: 'ok', text: `${m.nombre} archivada lógicamente (RN-12).` });
+      setMsg({ type: 'ok', text: `${m.nombre} se archivó correctamente.` });
     } catch (err) {
       setMsg({ type: 'err', text: err.message });
     }
@@ -137,12 +147,13 @@ export default function MascotasPage() {
               </div>
 
               <div className="flex gap-2 text-xs">
-                <Link
-                  to={`/mascotas/${m.mascota_id}`}
+                <button
+                  type="button"
+                  onClick={() => setDetalleMascota(m)}
                   className="flex-1 rounded-xl border border-slate-200 py-2 text-center font-semibold text-slate-700 transition hover:border-teal-200 hover:bg-teal-50"
                 >
                   Detalle
-                </Link>
+                </button>
                 <Link
                   to={`/mascotas/${m.mascota_id}/editar`}
                   className="flex-1 rounded-xl border border-slate-200 py-2 text-center font-semibold text-slate-700 transition hover:border-teal-200 hover:bg-teal-50"
@@ -161,6 +172,7 @@ export default function MascotasPage() {
           ))}
         </div>
       )}
+      {detalleMascota && <MascotaDetallePage mascotaId={detalleMascota.mascota_id} initialMascota={detalleMascota} onClose={() => setDetalleMascota(null)} />}
     </div>
   );
 }

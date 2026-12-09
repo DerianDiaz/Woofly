@@ -28,7 +28,7 @@ export default function PerfilPage() {
         }),
       });
       setPerfil(updated);
-      setMsg('Perfil actualizado (geohash recalculado en servidor, RN-05).');
+      setMsg('Perfil actualizado correctamente.');
     } catch (error) {
       setErr(error.message);
     } finally {
@@ -47,7 +47,7 @@ export default function PerfilPage() {
           </p>
         </div>
         <div className="rounded-xl bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800">
-          ★ {perfil?.reputacion?.promedio || 0} ({perfil?.reputacion?.total || 0})
+          {perfil?.reputacion?.total >= 3 ? <>★ {perfil.reputacion.promedio} ({perfil.reputacion.total})</> : <>★ Aún sin suficientes valoraciones ({perfil?.reputacion?.total || 0}/3)</>}
         </div>
       </div>
 

@@ -156,7 +156,7 @@ export default function LoginPage() {
             <form onSubmit={completarPerfil} className="mt-4 space-y-3 rounded-xl bg-teal-50 p-4">
               <p className="text-sm font-semibold text-teal-900">Completa tu perfil</p>
               <input type="text" required minLength={2} maxLength={80} placeholder="Nombre completo" value={nombre} onChange={(e) => setNombre(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-              <input type="tel" required pattern="\\d{10}" placeholder="Teléfono (10 dígitos)" value={telefono} onChange={(e) => setTelefono(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+              <input type="tel" required pattern="[0-9]{10}" placeholder="Teléfono (10 dígitos)" value={telefono} onChange={(e) => setTelefono(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
               <select value={ciudad} onChange={(e) => setCiudad(e.target.value)} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
                 {CIUDADES.map((item) => <option key={item.ciudad} value={item.ciudad}>{item.ciudad}</option>)}
               </select>

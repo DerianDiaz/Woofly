@@ -28,9 +28,14 @@ async function runSeed() {
   await db.collection('estadisticas').doc('global').set(
     {
       mascotas_verificadas: 0,
+      mascotas_pendientes: 0,
       solicitudes_enviadas: 0,
       matches_confirmados: 0,
       cruzas_realizadas: 0,
+      solicitudes_por_raza: {},
+      solicitudes_por_mes: {},
+      matches_por_mes: {},
+      cruzas_por_mes: {},
     },
     { merge: true }
   );

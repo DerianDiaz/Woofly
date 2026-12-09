@@ -1,8 +1,16 @@
 import { Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
 import { ArrowRight, BadgeCheck, Heart, HeartHandshake, MapPin, PawPrint, ShieldCheck } from 'lucide-react';
 import PawBackground from '../components/PawBackground.jsx';
+import { apiFetch } from '../lib/api.js';
 
 export default function InicioLandingPage() {
+  const [estadisticas, setEstadisticas] = useState(null);
+
+  useEffect(() => {
+    apiFetch('/estadisticas/publicas').then(setEstadisticas).catch(() => setEstadisticas(null));
+  }, []);
+
   return (
     <div className="relative min-h-screen overflow-hidden bg-[#f7faf9]">
       <PawBackground />
@@ -78,6 +86,13 @@ export default function InicioLandingPage() {
             { icon: HeartHandshake, title: 'Acuerdos claros', text: 'Conversa y registra los pasos del proceso.' },
           ].map(({ icon: Icon, title, text }) => <article key={title} className="surface-card p-5 transition duration-200 hover:-translate-y-1"><span className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-teal-50 text-teal-800"><Icon className="h-5 w-5"/></span><h2 className="mt-3 font-extrabold text-marino">{title}</h2><p className="mt-1 text-sm leading-6 text-slate-600">{text}</p></article>)}
         </section>
+        {estadisticas && <section className="mt-8 grid gap-3 rounded-3xl border border-teal-100 bg-white/80 p-5 shadow-sm sm:grid-cols-3" aria-label="Estadísticas públicas de Woofly">
+          {[
+            { titulo: 'Solicitudes enviadas', valor: estadisticas.totales?.solicitudes_enviadas },
+            { titulo: 'Matches confirmados', valor: estadisticas.totales?.matches_confirmados },
+            { titulo: 'Cruzas confirmadas', valor: estadisticas.totales?.cruzas_realizadas },
+          ].map((dato) => <div key={dato.titulo} className="text-center"><p className="text-2xl font-black text-teal-800">{Number(dato.valor || 0).toLocaleString('es-MX')}</p><p className="mt-1 text-xs font-semibold text-slate-500">{dato.titulo}</p></div>)}
+        </section>}
       </main>
     </div>
   );

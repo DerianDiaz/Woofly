@@ -66,7 +66,13 @@ export default function RegistroPage() {
         navigate('/panel');
       }
     } catch (err) {
-      setError(err.message);
+      if (err.code === 'auth/email-already-in-use') {
+        setError(
+          'Ese correo ya tiene una cuenta. Inicia sesión con él; si el registro anterior quedó incompleto, podrás terminar tu perfil desde ahí. Si no recuerdas la contraseña, usa “Olvidé mi contraseña”.'
+        );
+      } else {
+        setError(err.message);
+      }
     } finally {
       setLoading(false);
     }

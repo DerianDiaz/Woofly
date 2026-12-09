@@ -63,12 +63,12 @@ service cloud.firestore {
     }
 
     match /estadisticas/{docId} {
-      allow read: if signedIn();
+      allow read: if isAdmin();
       allow write: if false;
     }
 
     match /estadisticas_ciudad/{docId} {
-      allow read: if signedIn();
+      allow read: if isAdmin();
       allow write: if false;
     }
 

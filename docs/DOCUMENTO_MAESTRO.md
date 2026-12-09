@@ -537,8 +537,8 @@ Todos los autenticados
 P0
 /perfil
 P-13
-Estadísticas
-Autenticados (más detalle para admin)
+Estadísticas internas
+Admin
 P0
 /estadisticas
 P-14
@@ -563,7 +563,7 @@ P0
 *
 
 6.2 Componentes globales (aparecen en varias pantallas)
-Barra de navegación por rol: cambia el menú según el rol (usuario: Panel, Mascotas, Explorar, Matches, Cruzas, Estadísticas; admin: Verificaciones, Usuarios).
+Barra de navegación por rol: cambia el menú según el rol (usuario: Panel, Mascotas, Explorar, Matches, Cruzas; admin: Estadísticas, Verificaciones, Usuarios).
 Campana de notificaciones con contador en tiempo real (RN-34); se abre como panel lateral.
 Toasts de éxito/error y diálogos de confirmación en acciones destructivas (archivar mascota, cancelar match).
 Insignias de estado: "Pedigrí verificado" (verde), "Pendiente" (ámbar), "Rechazado" (rojo), "Salud avalada por veterinario".
@@ -584,7 +584,7 @@ Explicar Woofly en 10 segundos y llevar al registro.
 Contenido
 Hero con titular, subtítulo y botones "Crear cuenta" e "Iniciar sesión"
 Sección "Cómo funciona" en 3 pasos: registra tu perro → verifica su pedigrí → encuentra pareja
-Cifras públicas (perros verificados, matches, cruzas) desde estadísticas agregadas
+Cifras públicas resumidas (solicitudes, matches y cruzas); sin desglose por ciudad ni datos de pedigrí
 Sección "Por qué confiar": verificación de pedigrí, salud vigente, control de cruzas
 Pie con contacto y créditos UPVE
 Acciones
@@ -626,16 +626,16 @@ Mensaje genérico ante credenciales incorrectas (no revelar si el correo existe)
 
 6.5 Pantallas del dueño / criador
 P-04 · Panel del usuario
-Rol: dueño/criador · Prioridad: P0 · Endpoints: GET /api/panel (o lecturas en tiempo real de Firestore)
+Rol: dueño/criador · Prioridad: P0 · Endpoints: GET /api/mascotas/mias, GET /api/matches, GET /api/reportes, GET /api/notificaciones
 Propósito
 Resumen y accesos rápidos al entrar.
 Contenido
-Tarjetas con conteos: mis mascotas, solicitudes recibidas pendientes, matches activos, cruzas por confirmar
-Lista "Requiere tu atención": pedigrí rechazado, solicitud por expirar, reporte por confirmar, revisión de salud por vencer
+Tarjetas con conteos recientes: mis mascotas, solicitudes recibidas, matches activos y cruzas por confirmar
+Avisos de pedigrí rechazado
 Mis mascotas con su insignia de verificación
-Últimas notificaciones
+Últimas notificaciones, con opción para marcarlas como leídas
 Acciones
-Ir a cada módulo; marcar notificaciones como leídas.
+Ir a cada módulo y marcar notificaciones como leídas.
 Estado vacío
 Si no hay mascotas: tarjeta grande "Registra tu primer perro".
 
@@ -672,7 +672,7 @@ Hasta 6 fotos (JPG/PNG/WebP, máx. 5 MB c/u), vista previa, elegir foto principa
 Validaciones
 RN-08 (obligatorios), RN-09 (límites de archivos), RN-13 (formato del número de registro), RN-16 (el número de registro no puede estar ya usado en otro perro).
 Comportamiento
-Al guardar con pedigrí nuevo el estado pasa a pendiente. Editar raza, sexo, nacimiento, número o certificado PDF/JPG de un perro verificado lo regresa a pendiente y lo oculta de Explorar (RN-15); la pantalla lo advierte antes de confirmar.
+Al guardar con pedigrí nuevo el estado pasa a pendiente. Editar identidad, pedigrí o datos de salud de un perro verificado lo regresa a pendiente y lo oculta de Explorar (RN-15); el panel admin muestra los datos de salud actualizados para revisión.
 
 P-07 · Detalle de mascota
 Rol: cualquier usuario autenticado (visibilidad según RN-17) · Prioridad: P0 · Endpoints: GET /api/mascotas/:id
@@ -755,7 +755,7 @@ Reglas
 RN-05 (al cambiar la ciudad se recalcula la geolocalización de sus mascotas), RN-06, RN-28.
 
 P-13 · Estadísticas (dashboard)
-Rol: autenticados (admin ve el desglose completo) · Prioridad: P0 · Endpoints: GET /api/estadisticas
+Rol: admin · Prioridad: P0 · Endpoints: GET /api/estadisticas
 Contenido
 Razas más activas (gráfica de barras)
 Tasa de matches exitosos por ciudad (matches confirmados / solicitudes enviadas)
@@ -765,7 +765,7 @@ Filtros por rango de fechas y ciudad
 Técnica
 Lee documentos de contadores en estadisticas/* (no escanea colecciones), lo que ahorra lecturas de la cuota gratuita.
 Reglas
-RN-33 (solo datos agregados).
+RN-33 (solo admin accede al desglose interno; no incluye datos personales).
 
 6.6 Pantallas de administración y veterinaria
 P-14 · Admin: verificación de pedigrí
@@ -787,14 +787,14 @@ Historial de revisiones registradas por este veterinario
 Reglas
 RN-30 (código de un solo uso con vigencia de 24 h; revisiones inmutables), RN-02 (solo veterinarios aprobados).
 
-P-16 · Admin: usuarios y veterinarios
-Rol: admin · Prioridad: P1 · Endpoints: GET /api/admin/usuarios, PATCH /api/admin/usuarios/:id/estado, PATCH /api/admin/veterinarios/:id/aprobar
+P-16 · Admin: usuarios
+Rol: admin · Prioridad: P1 · Endpoints: GET /api/admin/usuarios, PATCH /api/admin/usuarios/:id/estado, GET /api/admin/auditoria
 Contenido
-Tabla de usuarios con buscador y filtro por rol/estado
-Pestaña "Veterinarios pendientes" con cédula para revisar
-Registro de auditoría reciente
+Directorio de hasta 100 usuarios con búsqueda por nombre, correo, UID o ciudad y filtros por rol/estado
+Resumen de cuentas activas, suspendidas y administradores activos
+Actividad administrativa reciente
 Acciones
-Aprobar veterinario; suspender y reactivar cuentas (con motivo).
+Suspender y reactivar cuentas con motivo; las solicitudes pendientes se cancelan al suspender.
 Reglas
 RN-04 (efectos de la suspensión), RN-31 (auditoría), RN-32 (un admin no puede suspenderse a sí mismo ni quitar al último admin).
 
@@ -872,7 +872,7 @@ Estados
 Notas
 Pedigrí (mascota.pedigri.estado)
 sin_documento → pendiente → verificado | rechazado
-Rechazado puede volver a pendiente al subir un nuevo documento. Cambios sensibles en un verificado → pendiente (RN-15).
+Rechazado puede volver a pendiente al subir un nuevo documento. Cambios de identidad, pedigrí o salud en un perfil verificado lo devuelven a pendiente y lo ocultan de Explorar (RN-15).
 Mascota
 activa → archivada (borrado lógico)
 Nunca se elimina físicamente (RN-12).
@@ -1197,7 +1197,7 @@ Un admin no puede suspenderse a sí mismo ni quitarse el rol si es el último ad
 API
 P1
 RN-33
-Las estadísticas públicas son agregadas (contadores) y no exponen datos personales; tasa de match = matches confirmados ÷ solicitudes enviadas por ciudad.
+La landing puede mostrar totales globales resumidos de solicitudes, matches y cruzas. Los pedigríes verificados/pendientes y los desgloses por ciudad, raza o periodo son exclusivos de admin; Firestore deniega su lectura directa a usuarios. Tasa de match = matches confirmados ÷ solicitudes enviadas por ciudad.
 API
 P0
 RN-34
@@ -1504,7 +1504,7 @@ Estado del servicio
 —
 GET /api/estadisticas/publicas
 Público
-Cifras agregadas para la landing
+Cifras globales resumidas para la landing (solicitudes, matches y cruzas)
 RN-33
 POST /api/usuarios/me
 Autenticado
@@ -1522,10 +1522,6 @@ GET /api/usuarios/:id/perfil-publico
 Usuario
 Nombre, ciudad y reputación (sin contacto)
 RN-06
-GET /api/panel
-Usuario
-Resumen para P-04
-—
 POST /api/mascotas
 Usuario
 Crea mascota (borrador)
@@ -1619,8 +1615,8 @@ Destinatario
 Marca como leída
 RN-34
 GET /api/estadisticas
-Autenticado
-Dashboard (admin: desglose completo)
+Admin
+Dashboard interno con desglose completo
 RN-33
 POST /api/mascotas/:id/codigo-vet
 Usuario (dueño)
@@ -1644,16 +1640,12 @@ Aprobar / rechazar con motivo
 RN-14, 31
 GET /api/admin/usuarios
 Admin
-Listado y búsqueda (P1)
+Listado de las 100 cuentas más recientes para búsqueda y filtros (P1)
 RN-31
 PATCH /api/admin/usuarios/:id/estado
 Admin
-Suspender / reactivar (P1)
+Suspender / reactivar con motivo; aplica RN-04 y RN-32 (P1)
 RN-04, 31, 32
-PATCH /api/admin/veterinarios/:id/aprobar
-Admin
-Aprobar veterinario (P1)
-RN-02, 31
 GET /api/admin/auditoria
 Admin
 Consulta de auditoría
@@ -1772,7 +1764,8 @@ service cloud.firestore {
       allow write: if false;
     }
     match /catalogo_razas/{id} { allow read: if signedIn(); allow write: if false; }
-    match /estadisticas/{id}   { allow read: if signedIn(); allow write: if false; }
+    match /estadisticas/{id}   { allow read: if isAdmin(); allow write: if false; }
+    match /estadisticas_ciudad/{id} { allow read: if isAdmin(); allow write: if false; }
     match /{document=**}       { allow read, write: if false; }   // todo lo demás, denegado
   }
 }
@@ -2036,7 +2029,7 @@ RF-14, RF-17 · RN-26, RN-29 (y RN-27, 28 si se hace P1)
 Entregables
 Reporte de cruza con doble confirmación y paso del match a cruza_realizada
 Ficha técnica PDF con ambos perros, pedigríes, contactos, fecha y folio
-(P1) Camada y valoraciones con reputación
+(P1) Valoración de la contraparte con reputación implementada; registro de camada pendiente
 Prompt
 Implementa reportes_cruzas con doble confirmación (RN-26) y la generación del PDF con pdf-lib (RN-29) solo para participantes. Pruebas: un solo dueño confirma → pendiente; ambos → cruza_realizada; un ajeno pide el PDF → 404.
 Aceptación

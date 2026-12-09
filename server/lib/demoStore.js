@@ -190,9 +190,14 @@ export function getDemoDb() {
 
   db.seed('estadisticas', 'global', {
     mascotas_verificadas: 96,
+    mascotas_pendientes: 0,
     solicitudes_enviadas: 2,
     matches_confirmados: 1,
     cruzas_realizadas: 1,
+    solicitudes_por_raza: {},
+    solicitudes_por_mes: {},
+    matches_por_mes: {},
+    cruzas_por_mes: {},
   });
 
   RAZAS_INICIALES.forEach((raza) => db.seed('catalogo_razas', raza.raza_id, raza));

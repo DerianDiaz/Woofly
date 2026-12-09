@@ -60,11 +60,69 @@
       ]
     },
     {
+      "collectionGroup": "matches",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "emisor_id", "order": "ASCENDING" },
+        { "fieldPath": "estado", "order": "ASCENDING" },
+        { "fieldPath": "actualizado_en", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "matches",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "receptor_id", "order": "ASCENDING" },
+        { "fieldPath": "estado", "order": "ASCENDING" },
+        { "fieldPath": "actualizado_en", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "matches",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "participantes_duenos", "arrayConfig": "CONTAINS" },
+        { "fieldPath": "actualizado_en", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "matches",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "mascotas_involucradas.macho_id", "order": "ASCENDING" },
+        { "fieldPath": "estado", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "matches",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "mascotas_involucradas.hembra_id", "order": "ASCENDING" },
+        { "fieldPath": "estado", "order": "ASCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "reportes_cruzas",
       "queryScope": "COLLECTION",
       "fields": [
         { "fieldPath": "participantes_duenos", "arrayConfig": "CONTAINS" },
         { "fieldPath": "creado_en", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "reportes_cruzas",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "participantes_duenos", "arrayConfig": "CONTAINS" },
+        { "fieldPath": "actualizado_en", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "reportes_cruzas",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "hembra_id", "order": "ASCENDING" },
+        { "fieldPath": "fecha_cruza", "order": "ASCENDING" }
       ]
     },
     {

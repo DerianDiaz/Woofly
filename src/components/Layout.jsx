@@ -1,16 +1,19 @@
 import { Link, NavLink } from 'react-router-dom';
-import { Compass, Heart, LogOut, PawPrint, ShieldCheck, UserRound } from 'lucide-react';
+import { Activity, Bone, Compass, Heart, LogOut, PawPrint, ShieldCheck, UserRound } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth.jsx';
 import PawBackground from './PawBackground.jsx';
+import NotificacionesMenu from './NotificacionesMenu.jsx';
 
 export default function Layout({ children }) {
   const { perfil, logout } = useAuth();
   const rol = perfil?.rol || 'usuario';
 
   const enlaces = [
-    { to: '/explorar', label: 'Explorar', icon: Compass, roles: ['usuario', 'admin'] },
+    { to: '/explorar', label: 'Explorar', icon: Compass, roles: ['usuario'] },
     { to: '/matches', label: 'Matches', icon: Heart, roles: ['usuario'] },
-    { to: '/mascotas', label: 'Mis mascotas', icon: PawPrint, roles: ['usuario', 'admin'] },
+    { to: '/cruzas', label: 'Cruzas', icon: Bone, roles: ['usuario'] },
+    { to: '/estadisticas', label: 'Estadísticas', icon: Activity, roles: ['admin'] },
+    { to: '/mascotas', label: 'Mis mascotas', icon: PawPrint, roles: ['usuario'] },
     { to: '/perfil', label: 'Perfil', icon: UserRound, roles: ['usuario', 'admin'] },
     { to: '/admin/verificaciones', label: 'Verificación', icon: ShieldCheck, roles: ['admin'] },
     { to: '/admin/usuarios', label: 'Usuarios', icon: UserRound, roles: ['admin'] },
@@ -48,6 +51,7 @@ export default function Layout({ children }) {
           </nav>
 
           <div className="flex items-center gap-2">
+            <NotificacionesMenu />
             <Link
               to="/perfil"
               className="hidden rounded-xl border border-slate-200/80 bg-white/80 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 sm:inline-flex"

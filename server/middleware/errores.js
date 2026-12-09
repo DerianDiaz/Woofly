@@ -31,6 +31,18 @@ export function manejadorErrores(err, _req, res, _next) {
   const statusCode = err.statusCode || 500;
   const isProd = process.env.NODE_ENV === 'production';
 
+  // Mantener el detalle de fallas internas en la terminal del servidor para
+  // poder diagnosticar Firestore/Auth sin exponerlo en la respuesta HTTP.
+  if (statusCode >= 500) {
+    console.error('[Woofly API] Error interno', {
+      method: _req.method,
+      path: _req.originalUrl,
+      name: err.name,
+      code: err.code || err.codigo,
+      message: err.message,
+    });
+  }
+
   const codigo = err.codigo || (statusCode >= 500 ? 'ERROR_INTERNO' : 'SOLICITUD_INVALIDA');
   const mensaje =
     err.isOperational || !isProd

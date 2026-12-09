@@ -13,15 +13,29 @@ import PantallaBase from './pages/PantallaBase.jsx';
 import ErrorPage from './pages/ErrorPage.jsx';
 import ExplorarPage from './pages/ExplorarPage.jsx';
 import DemoWorkspacePage from './pages/DemoWorkspacePage.jsx';
+import MatchesPage from './pages/MatchesPage.jsx';
+import MatchChatPage from './pages/MatchChatPage.jsx';
+import CruzasPage from './pages/CruzasPage.jsx';
+import EstadisticasPage from './pages/EstadisticasPage.jsx';
+import AdminUsuariosPage from './pages/AdminUsuariosPage.jsx';
+import PanelUsuarioPage from './pages/PanelUsuarioPage.jsx';
 import { useAuth } from './hooks/useAuth.jsx';
 
-function Workspace({ page, id, titulo, descripcion, prioridad, reglas }) {
+function Workspace({ page, id, titulo, descripcion, prioridad }) {
   const { isDemoLocal, perfil } = useAuth();
+  if (page === 'panel' && !isDemoLocal) {
+    return perfil?.rol === 'admin' ? <EstadisticasPage /> : <PanelUsuarioPage />;
+  }
   if (page === 'explorar' && !isDemoLocal) return <ExplorarPage />;
+  if (page === 'matches' && !isDemoLocal) return <MatchesPage />;
+  if (page === 'chat' && !isDemoLocal) return <MatchChatPage />;
+  if (page === 'cruzas' && !isDemoLocal) return <CruzasPage />;
+  if (page === 'estadisticas' && !isDemoLocal) return <EstadisticasPage />;
+  if (page === 'admin') return <AdminUsuariosPage />;
   return isDemoLocal ? (
     <DemoWorkspacePage key={perfil?.uid || 'local'} page={page} />
   ) : (
-    <PantallaBase id={id} titulo={titulo} descripcion={descripcion} prioridad={prioridad} reglas={reglas} />
+    <PantallaBase id={id} titulo={titulo} descripcion={descripcion} prioridad={prioridad} />
   );
 }
 
@@ -90,7 +104,6 @@ export default function App() {
                   id="P-08"
                   titulo="Explorar Parejas Compatibles"
                   descripcion="Búsqueda por raza, sexo opuesto, geohash/distancia y swipe (Fase 4)."
-                  reglas={['RN-05', 'RN-17', 'RN-18', 'RN-19', 'RN-20']}
                 />
               </ProtectedRoute>
             }
@@ -103,8 +116,7 @@ export default function App() {
                   page="matches"
                   id="P-09"
                   titulo="Solicitudes y Matches"
-                  descripcion="Pestañas Recibidas, Enviadas, Confirmados y Realizadas (Fase 5)."
-                  reglas={['RN-21', 'RN-22', 'RN-23', 'RN-24']}
+                  descripcion="Administra solicitudes recibidas y enviadas, y abre conversaciones confirmadas."
                 />
               </ProtectedRoute>
             }
@@ -116,9 +128,8 @@ export default function App() {
                 <Workspace
                   page="chat"
                   id="P-10"
-                  titulo="Match y Chat en Tiempo Real"
-                  descripcion="Chat Firestore, contacto tras confirmar y Ficha PDF (Fase 5)."
-                  reglas={['RN-06', 'RN-25', 'RN-29']}
+                  titulo="Match y chat"
+                  descripcion="Conversación sincronizada con el servidor; los datos de contacto aparecen al confirmar."
                 />
               </ProtectedRoute>
             }
@@ -131,8 +142,7 @@ export default function App() {
                   page="cruzas"
                   id="P-11"
                   titulo="Cruzas y Reportes"
-                  descripcion="Doble confirmación, camada y valoraciones (Fase 6)."
-                  reglas={['RN-26', 'RN-27', 'RN-28']}
+                  descripcion="Registra una cruza vinculada a un match y solicita la confirmación de la otra persona."
                 />
               </ProtectedRoute>
             }
@@ -145,8 +155,7 @@ export default function App() {
                   page="cruzas"
                   id="P-11"
                   titulo="Detalle de Cruza"
-                  descripcion="Seguimiento individual de reporte de cruza (Fase 6)."
-                  reglas={['RN-26', 'RN-27', 'RN-28']}
+                  descripcion="Consulta el estado de confirmación de este reporte de cruza."
                 />
               </ProtectedRoute>
             }
@@ -162,13 +171,12 @@ export default function App() {
           <Route
             path="/estadisticas"
             element={
-              <ProtectedRoute roles={['usuario', 'admin']}>
+              <ProtectedRoute roles={['admin']}>
                 <Workspace
                   page="estadisticas"
                   id="P-13"
                   titulo="Estadísticas Cloud"
-                  descripcion="Tablero analítico con Recharts sobre contadores agregados (Fase 7)."
-                  reglas={['RN-33']}
+                  descripcion="Indicadores agregados de solicitudes, matches, cruzas y actividad por ciudad."
                 />
               </ProtectedRoute>
             }
@@ -192,8 +200,7 @@ export default function App() {
                   id="P-16"
                   titulo="Admin: Usuarios"
                   prioridad="P1"
-                  descripcion="Consultar usuarios y revisar pedigríes pendientes."
-                  reglas={['RN-02', 'RN-04', 'RN-31', 'RN-32']}
+                  descripcion="Consulta cuentas, revisa actividad administrativa y administra suspensiones."
                 />
               </ProtectedRoute>
             }

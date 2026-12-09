@@ -14,26 +14,52 @@ export async function apiFetch(path, options = {}) {
     if (token) headers.set('Authorization', `Bearer ${token}`);
   }
 
-  const res = await fetch(`/api${path}`, {
-    ...options,
-    headers,
-  });
+  let res;
+  try {
+    res = await fetch(`/api${path}`, {
+      ...options,
+      headers,
+    });
+  } catch (cause) {
+    const err = new Error(`No se pudo conectar con /api${path}. Revisa que la API esté iniciada y que el proxy esté disponible.`);
+    err.codigo = 'API_SIN_CONEXION';
+    err.cause = cause;
+    throw err;
+  }
 
   if (options.rawResponse) {
     if (!res.ok) {
-      const errJson = await res.json().catch(() => null);
-      const err = new Error(errJson?.error?.mensaje || 'Error en la solicitud');
-      err.codigo = errJson?.error?.codigo;
+      const contenidoError = await res.text();
+      let jsonError = null;
+      try { jsonError = contenidoError ? JSON.parse(contenidoError) : null; } catch { /* respuesta no JSON */ }
+      const detalle = jsonError?.error?.mensaje || contenidoError.slice(0, 180);
+      const err = new Error(detalle || `La API respondió HTTP ${res.status} en /api${path}.`);
+      err.codigo = jsonError?.error?.codigo || 'ERROR_API';
       err.status = res.status;
       throw err;
     }
     return res;
   }
 
-  const json = await res.json().catch(() => null);
+  const contenido = await res.text();
+  let json = null;
+  try {
+    json = contenido ? JSON.parse(contenido) : null;
+  } catch {
+    // Conserva el texto para explicar respuestas HTML del proxy o del hosting.
+  }
+
   if (!res.ok) {
-    const err = new Error(json?.error?.mensaje || 'Error al comunicarse con la API');
+    const detalle = json?.error?.mensaje || contenido.slice(0, 180);
+    const err = new Error(detalle || `La API respondió HTTP ${res.status} en /api${path}.`);
     err.codigo = json?.error?.codigo || 'ERROR_API';
+    err.status = res.status;
+    throw err;
+  }
+
+  if (json === null) {
+    const err = new Error(`La API respondió con un formato no válido en /api${path} (HTTP ${res.status}).`);
+    err.codigo = 'RESPUESTA_API_INVALIDA';
     err.status = res.status;
     throw err;
   }

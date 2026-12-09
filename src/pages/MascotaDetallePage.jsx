@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { X } from 'lucide-react';
 import { apiFetch } from '../lib/api.js';
 import { useAuth } from '../hooks/useAuth.jsx';
 
@@ -12,18 +13,48 @@ function vacunaRabiaVigente(vacunas = []) {
   return fecha >= limite && fecha <= new Date();
 }
 
-export default function MascotaDetallePage() {
-  const { id } = useParams();
+export default function MascotaDetallePage({ mascotaId, initialMascota = null, onClose }) {
+  const { id: routeId } = useParams();
+  const id = mascotaId || routeId;
+  const navigate = useNavigate();
   const { perfil } = useAuth();
-  const [mascota, setMascota] = useState(null);
+  const [mascota, setMascota] = useState(initialMascota);
   const [certificado, setCertificado] = useState(null);
   const [err, setErr] = useState('');
+  const cargandoRef = useRef(false);
+  const modal = typeof onClose === 'function';
 
   useEffect(() => {
-    apiFetch(`/mascotas/${id}`)
-      .then((data) => setMascota(data))
-      .catch((e) => setErr(e.message));
-  }, [id]);
+    if (!modal) return undefined;
+    const cerrarConEscape = (event) => { if (event.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', cerrarConEscape);
+    return () => window.removeEventListener('keydown', cerrarConEscape);
+  }, [modal, onClose]);
+
+  useEffect(() => {
+    let activo = true;
+    setMascota(initialMascota);
+    setErr('');
+    const cargar = () => {
+      if (cargandoRef.current) return;
+      cargandoRef.current = true;
+      apiFetch(`/mascotas/${id}`)
+        .then((data) => {
+          if (activo) {
+            setMascota(data);
+            setErr('');
+          }
+        })
+        .catch((e) => { if (activo && !initialMascota) setErr(e.message); })
+        .finally(() => { cargandoRef.current = false; });
+    };
+    cargar();
+    const intervalo = window.setInterval(cargar, modal ? 10000 : 15000);
+    return () => {
+      activo = false;
+      if (intervalo) window.clearInterval(intervalo);
+    };
+  }, [id, modal]);
 
   const abrirCertificado = async () => {
     const ventana = window.open('about:blank', '_blank');
@@ -39,13 +70,19 @@ export default function MascotaDetallePage() {
   };
 
 
-  if (err) return <p className="rounded-xl bg-rose-50 p-4 text-xs text-rose-700">{err}</p>;
-  if (!mascota) return <p className="text-sm text-slate-500">Cargando expediente...</p>;
+  if (err) {
+    const mensaje = <p className="rounded-xl bg-rose-50 p-4 text-xs text-rose-700">{err}</p>;
+    return modal ? <DetalleDialog onClose={onClose}>{mensaje}</DetalleDialog> : mensaje;
+  }
+  if (!mascota) {
+    const cargando = <p className="text-sm text-slate-500">Cargando expediente...</p>;
+    return modal ? <DetalleDialog onClose={onClose}>{cargando}</DetalleDialog> : cargando;
+  }
 
   const esDuenoOAdmin = mascota.dueno_id === perfil?.uid || perfil?.rol === 'admin';
 
-  return (
-    <div className="surface-card mx-auto max-w-3xl space-y-4 p-6 sm:p-8">
+  const contenido = (
+    <div className={`surface-card mx-auto max-w-5xl space-y-4 p-5 sm:p-8 ${modal ? 'max-h-[94vh] overflow-y-auto' : ''}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-2xl font-extrabold text-marino">{mascota.nombre}</h1>
@@ -100,14 +137,25 @@ export default function MascotaDetallePage() {
           <p className="font-bold text-marino">Salud y Dueño</p>
           <p>Desparasitado: {mascota.salud?.desparasitado ? 'Sí' : 'No'}</p>
           <p>Vacuna antirrábica: {vacunaRabiaVigente(mascota.salud?.vacunas) ? 'Vigente' : 'Falta o está vencida'}</p>
+          <p>Fecha de vacuna antirrábica: {mascota.salud?.vacunas?.find((vacuna) => vacuna.nombre?.toLowerCase().includes('rabia'))?.fecha || 'Sin fecha registrada'}</p>
           <p>Última revisión: {mascota.salud?.ultima_revision || '—'}</p>
           <p>
-            Dueño: {mascota.dueno_nombre} (★ {mascota.dueno_reputacion?.promedio || 0})
+            Dueño: {mascota.dueno_nombre} {mascota.dueno_reputacion?.promedio != null ? `(★ ${mascota.dueno_reputacion.promedio})` : '(Aún sin suficientes valoraciones)'}
           </p>
-          <p className="text-[11px] text-slate-400">Teléfono oculto hasta confirmar match (RN-06).</p>
+          <p className="text-[11px] text-slate-400">El teléfono se mostrará cuando se confirme el match.</p>
           {!mascota.disponible_cruza && <p className="rounded-lg bg-amber-50 px-2 py-1 text-amber-900">No aparece en Explorar hasta completar pedigrí, fotos y salud.</p>}
         </div>
       </div>
+
+      {!modal && (
+        <button
+          type="button"
+          onClick={() => navigate('/mascotas')}
+          className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-marino hover:bg-slate-50"
+        >
+          <X className="h-4 w-4" /> Cerrar detalle
+        </button>
+      )}
 
       {esDuenoOAdmin && (
         <div className="flex gap-2">
@@ -120,6 +168,30 @@ export default function MascotaDetallePage() {
         </div>
       )}
 
+    </div>
+  );
+
+  return modal ? <DetalleDialog onClose={onClose}>{contenido}</DetalleDialog> : contenido;
+}
+
+function DetalleDialog({ children, onClose }) {
+  return (
+    <div
+      className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/60 p-3 sm:p-6"
+      role="presentation"
+      onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}
+    >
+      <div role="dialog" aria-modal="true" aria-label="Detalle de mascota" className="relative mx-auto my-2 max-w-5xl sm:my-4">
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Cerrar detalle"
+          className="absolute right-3 top-3 z-10 rounded-full bg-white/95 p-2 text-slate-700 shadow hover:bg-white"
+        >
+          <X className="h-5 w-5" />
+        </button>
+        {children}
+      </div>
     </div>
   );
 }

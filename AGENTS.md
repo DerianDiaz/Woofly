@@ -66,7 +66,7 @@ woofly/
 ├── server/                     # BACKEND (Express + lógica pura)
 │   ├── app.js
 │   ├── middleware/             # auth.js, roles.js, validate.js, errores.js
-│   ├── routes/                 # usuarios, mascotas, admin (matches/explorar/reportes pendientes)
+│   ├── routes/                 # usuarios, mascotas, explorar, matches y admin (reportes pendientes)
 │   ├── services/               # Funciones puras con // [RN-XX]
 │   ├── schemas/                # Esquemas Zod .strict()
 │   └── lib/                    # firebaseAdmin.js, supabaseStorage.js, geo.js, pdf.js, auditoria.js
@@ -87,7 +87,8 @@ El rol se guarda como Custom Claim en el token de Firebase (`usuario` o `admin`)
 
 | Acción | Visitante | Usuario (`usuario`) | Admin (`admin`) |
 | :--- | :---: | :---: | :---: |
-| Ver landing y estadísticas públicas | Sí | Sí | Sí |
+| Ver landing y sus cifras públicas resumidas | Sí | Sí | Sí |
+| Ver estadísticas internas (pedigríes y desglose por ciudad/raza) | No | No | **Sí** |
 | Registrarse / iniciar sesión | Sí | — | — |
 | Crear, editar y archivar mascotas | No | Solo propias | Archivar por moderación |
 | Subir pedigrí PDF y fotos | No | Solo propias | No |
@@ -162,6 +163,9 @@ erDiagram
         array participantes_duenos "dos UIDs"
         string emisor_id
         string receptor_id
+        string ciudad_stats_id "slug de ciudad del emisor al crear solicitud"
+        string ciudad_stats_nombre "ciudad del emisor al crear solicitud"
+        string reporte_cruza_id FK "opcional; referencia única al reporte de este match"
         map mascotas_involucradas "macho_id, hembra_id, raza_comun"
         map resumen "macho_nombre, hembra_nombre"
         string estado "like_enviado|match_confirmado|cruza_realizada|rechazado|cancelado|expirado"
@@ -190,11 +194,27 @@ erDiagram
         array confirmado_por
         string fecha_cruza
         string lugar
+        map resumen "nombres de las mascotas del match"
         string estado "pendiente_confirmacion|confirmada|camada_registrada|disputada"
+        string motivo_disputa "opcional"
+        string disputado_por "opcional"
         map camada "fecha_nacimiento, total, machos, hembras"
         array valoraciones "autor_id, destinatario_id, puntuacion, comentario"
         timestamp creado_en
         timestamp actualizado_en
+    }
+
+    ESTADISTICAS {
+        string ciudad_id PK "global o slug de ciudad"
+        number mascotas_verificadas
+        number mascotas_pendientes
+        number solicitudes_enviadas
+        number matches_confirmados
+        number cruzas_realizadas
+        map solicitudes_por_raza
+        map solicitudes_por_mes
+        map matches_por_mes
+        map cruzas_por_mes
     }
 
     REVISIONES {
@@ -244,7 +264,7 @@ erDiagram
 
 ### 5.2 Colecciones de Apoyo e Índices Compuestos (`firestore.indexes.json`)
 
-- **Colecciones de apoyo adicionales:** `codigos_veterinarios/{codigo}`, `estadisticas/global`, `estadisticas_ciudad/{slug}`, `configuracion/reglas`.
+- **Colecciones de apoyo adicionales:** `codigos_veterinarios/{codigo}`, `estadisticas/global` y `estadisticas_ciudad/{slug}` (contadores agregados, incrementales y sin datos personales), `configuracion/reglas`.
 - **Índices compuestos requeridos:**
   1. `mascotas`: `eliminado`, `disponible_cruza`, `pedigri.estado`, `raza_id`, `sexo`, `geohash` (`GET /api/explorar`).
   2. `mascotas`: `eliminado`, `disponible_cruza`, `pedigri.estado`, `creado_en (DESC)` (`GET /api/explorar`).
@@ -252,8 +272,14 @@ erDiagram
   4. `mascotas`: `dueno_id`, `eliminado`, `creado_en (DESC)` (`GET /api/mascotas/mias`).
   5. `mascotas`: `pedigri.estado`, `actualizado_en (ASC)` (`GET /api/admin/verificaciones`).
   6. `matches`: `participantes_duenos (ARRAY_CONTAINS)`, `estado`, `actualizado_en (DESC)` (`GET /api/matches`).
-  7. `reportes_cruzas`: `participantes_duenos (ARRAY_CONTAINS)`, `creado_en (DESC)` (`GET /api/reportes`).
-  8. `usuarios`: `rol`, `estado`, `creado_en` (`GET /api/admin/usuarios`).
+  7. `matches`: `emisor_id`, `estado`, `actualizado_en (DESC)` (`GET /api/matches?tipo=enviadas`).
+  8. `matches`: `receptor_id`, `estado`, `actualizado_en (DESC)` (`GET /api/matches?tipo=recibidas`).
+  9. `matches`: `participantes_duenos (ARRAY_CONTAINS)`, `actualizado_en (DESC)` (`GET /api/matches?tipo=todas`).
+  10. `matches`: `mascotas_involucradas.macho_id` o `mascotas_involucradas.hembra_id`, `estado` (`POST /api/matches`, RN-20).
+  11. `reportes_cruzas`: `hembra_id`, `fecha_cruza (DESC)` (`POST /api/matches`, RN-24).
+  12. `reportes_cruzas`: `participantes_duenos (ARRAY_CONTAINS)`, `actualizado_en (DESC)` (`GET /api/reportes`).
+  13. `reportes_cruzas`: `participantes_duenos (ARRAY_CONTAINS)`, `creado_en (DESC)` (índice previo conservado durante migración).
+  14. `usuarios`: `rol`, `estado`, `creado_en` (`GET /api/admin/usuarios`).
 
 ---
 
@@ -273,7 +299,7 @@ erDiagram
 | `P-10` | Match y chat en tiempo real + PDF | Participantes | P0 | `/matches/:id` |
 | `P-11` | Cruzas y reportes | Dueño / Criador | P0/P1 | `/cruzas`, `/cruzas/:id` |
 | `P-12` | Mi perfil y reputación | Autenticados | P0 | `/perfil` |
-| `P-13` | Estadísticas | Autenticados | P0 | `/estadisticas` |
+| `P-13` | Estadísticas internas | Admin | P0 | `/estadisticas` |
 | `P-14` | Admin: verificación de pedigrí | Admin | P0 | `/admin/verificaciones` |
 | `P-15` | Reservada para futura integración veterinaria | Fuera de alcance | — | — |
 | `P-16` | Admin: usuarios | Admin | P1 | `/admin/usuarios` |
@@ -283,7 +309,7 @@ erDiagram
 
 ## 7. Inventario de Endpoints (`/api/*`) (§11)
 
-> **Estado de implementación:** en el código actual están conectados salud, catálogos, usuarios, mascotas, exploración de candidatos y administración de pedigrí/usuarios. Matches, chat, reportes, notificaciones y estadísticas aún no tienen endpoints de backend completos; las interacciones demo correspondientes usan almacenamiento del navegador y no deben presentarse como persistencia cloud.
+> **Estado de implementación:** en cloud están conectados salud, catálogos, usuarios, mascotas, exploración, solicitudes/matches, chat, reportes de cruza con confirmación doble, valoraciones de reportes confirmados, notificaciones y estadísticas agregadas. El chat consulta mensajes periódicamente (no usa listeners Firestore). Siguen pendientes la expiración programada de solicitudes, camada y resolución administrativa de disputas. La demo conserva su flujo local.
 
 Cadena de middleware: `verificar token (JWT)` -> `cuenta activa y correo verificado (producción; opcional solo local)` -> `rol` -> `validar con Zod (.strict())` -> `servicio (regla RN)` -> `transacción en Firestore` -> `auditoría / notificación`.
 
@@ -297,7 +323,6 @@ Formato estándar de errores: `{ "error": { "codigo": "RN-10", "mensaje": "Descr
 | `GET /api/usuarios/me` | Autenticado | Perfil propio | — |
 | `PATCH /api/usuarios/me` | Autenticado | Edita nombre, teléfono, ubicación | `RN-05` |
 | `GET /api/usuarios/:id/perfil-publico` | Usuario | Nombre, ciudad y reputación (sin contacto) | `RN-06` |
-| `GET /api/panel` | Usuario | Resumen para `P-04` | — |
 | `POST /api/mascotas` | Usuario | Crea mascota | `RN-07`, `08`, `09` |
 | `GET /api/mascotas/mias` | Usuario | Lista mis mascotas activas | `RN-07` |
 | `GET /api/mascotas/:id` | Usuario | Detalle según visibilidad | `RN-17`, `06` |
@@ -309,23 +334,26 @@ Formato estándar de errores: `{ "error": { "codigo": "RN-10", "mensaje": "Descr
 | `GET /api/mascotas/:id/pedigri/url` | Dueño / Admin | Genera URL firmada temporal y devuelve MIME (`application/pdf` o `image/jpeg`) | `RN-07`, `14` |
 | `GET /api/explorar` | Usuario | Lista perfiles activos, disponibles y verificados de otros dueños; admite filtro `raza_id` y `limit` | `RN-17` (filtros de edad, distancia y compatibilidad completa pendientes) |
 | `POST /api/matches` | Usuario | Envía solicitud (`miMascotaId`, `suMascotaId`) | `RN-18`, `19`, `20`, `23`, `24` |
-| `GET /api/matches` | Usuario | Lista por pestaña (`tipo=recibidas\|enviadas\|confirmados\|...`) | `RN-22` |
+| `GET /api/matches` | Usuario | Lista por pestaña (`tipo=todas\|recibidas\|enviadas\|confirmados`), cursor y límite máximo 20 | `RN-22` |
 | `GET /api/matches/:id` | Participante | Detalle (contacto solo si confirmado) | `RN-06` |
 | `PATCH /api/matches/:id/aceptar` | Receptor | `like_enviado -> match_confirmado` | `RN-22`, `23`, `24` |
 | `PATCH /api/matches/:id/rechazar` | Receptor | `like_enviado -> rechazado` | `RN-22` |
 | `PATCH /api/matches/:id/cancelar` | Emisor / Participante | Cancela con motivo obligatorio | `RN-22` |
-| `POST /api/matches/:id/mensajes` | Participante | Envía mensaje (lectura real por Firestore) | `RN-25` |
+| `GET /api/matches/:id/mensajes` | Participante | Lee los últimos mensajes; solo en match confirmado o cruza realizada | `RN-25` |
+| `POST /api/matches/:id/mensajes` | Participante | Envía mensaje inmutable de 1 a 1000 caracteres | `RN-25`, `RN-34` |
 | `GET /api/matches/:id/ficha.pdf` | Participante | Genera Ficha Técnica PDF | `RN-29` |
 | `POST /api/reportes` | Participante | Registra cruza sobre match confirmado | `RN-26` |
-| `GET /api/reportes` | Usuario | Lista mis reportes de cruza | — |
-| `PATCH /api/reportes/:id/confirmar` | Otro participante | Confirma o disputa la cruza | `RN-26` |
+| `GET /api/reportes` | Usuario | Lista reportes propios con cursor | `RN-26` |
+| `GET /api/reportes/:id` | Participante | Detalle de reporte propio | `RN-26` |
+| `PATCH /api/reportes/:id/confirmar` | Otro participante | Confirma o disputa con motivo obligatorio al disputar | `RN-26`, `RN-34` |
 | `POST /api/reportes/:id/camada` | Participante | Registra camada (P1) | `RN-27` |
 | `POST /api/reportes/:id/valoracion` | Participante | Valora al otro dueño (P1) | `RN-28` |
-| `PATCH /api/notificaciones/:id/leida` | Destinatario | Marca notificación como leída | `RN-34` |
-| `GET /api/estadisticas` | Autenticado | Dashboard (`admin`: desglose completo) | `RN-33` |
+| `GET /api/notificaciones` | Usuario / Admin | Lista notificaciones del propio usuario | `RN-34` |
+| `PATCH /api/notificaciones/:id/leida` | Destinatario | Marca notificación propia como leída | `RN-34` |
+| `GET /api/estadisticas` | Admin | Dashboard interno de contadores agregados, ciudad y raza | `RN-33` |
 | `GET /api/admin/verificaciones` | Admin | Cola de pedigríes pendientes | `RN-14` |
 | `PATCH /api/admin/verificaciones/:mascotaId` | Admin | Aprobar / rechazar con motivo | `RN-14`, `31` |
-| `GET /api/admin/usuarios` | Admin | Listado y búsqueda de usuarios (P1) | `RN-31` |
+| `GET /api/admin/usuarios` | Admin | Listado de las 100 cuentas más recientes para búsqueda y filtros (P1) | `RN-31` |
 | `PATCH /api/admin/usuarios/:id/estado` | Admin | Suspender / reactivar cuenta (P1) | `RN-04`, `31`, `32` |
 | `GET /api/admin/auditoria` | Admin | Consulta de bitácora de auditoría | `RN-31` |
 | Scheduled Function | Sistema | Expiración diaria `like_enviado -> expirado` (14 días, P1) | `RN-21` |
@@ -377,3 +405,5 @@ Formato estándar de errores: `{ "error": { "codigo": "RN-10", "mensaje": "Descr
 | 2026-12-04 | Recuperación de registro interrumpido: inicio de sesión permite completar el perfil Firestore de una cuenta Firebase autenticada que aún no tiene documento `usuarios/{uid}` | `src/pages/LoginPage.jsx`, `AGENTS.md` | Agente |
 | 2026-12-04 | Explorar cloud conectado a Firestore con filtros de visibilidad RN-17, fotos firmadas y presentación de perfiles; solicitudes de match siguen pendientes | `server/routes/explorar.js`, `server/services/explorarService.js`, `server/schemas/explorarSchema.js`, `src/pages/ExplorarPage.jsx`, `firestore.indexes.json`, `AGENTS.md`, `REGLAS_NEGOCIO.md` | Agente |
 | 2026-12-04 | Registro local sin correo de verificación mediante `VITE_REQUIRE_VERIFIED_EMAIL=false` y `REQUIRE_VERIFIED_EMAIL=false`; la verificación se mantiene obligatoria en producción | `src/pages/RegistroPage.jsx`, `server/middleware/auth.js`, `.env.example`, `AGENTS.md`, `REGLAS_NEGOCIO.md` | Agente |
+| 2026-12-07 | Solicitudes/matches cloud con compatibilidad, límites, aceptación/rechazo/cancelación, mensajes y notificaciones; conexión de explorar, bandeja y chat, e índices Firestore. Expiración programada aún pendiente | `server/routes/matches.js`, `server/schemas/matchesSchema.js`, `server/services/matchesService.js`, `src/pages/*`, `firestore.indexes.json`, `AGENTS.md`, `REGLAS_NEGOCIO.md` | Agente |
+| 2026-12-08 | Reportes cloud con confirmación doble, notificaciones consultables, estadísticas públicas/agregadas por ciudad y panel cloud; contadores de solicitudes, matches, cruzas y pedigrí | `server/routes/reportes.js`, `server/routes/notificaciones.js`, `server/routes/estadisticas.js`, `server/services/*`, `src/pages/*`, `src/components/NotificacionesMenu.jsx`, `firestore.indexes.json`, `AGENTS.md`, `REGLAS_NEGOCIO.md` | Agente |

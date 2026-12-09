@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { BadgeCheck, Heart, MapPin, PawPrint, Search, SlidersHorizontal } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { apiFetch } from '../lib/api.js';
+import MascotaDetallePage from './MascotaDetallePage.jsx';
 
 export default function ExplorarPage() {
+  const navigate = useNavigate();
   const [candidatos, setCandidatos] = useState([]);
   const [misMascotas, setMisMascotas] = useState([]);
   const [mascotaId, setMascotaId] = useState('');
@@ -12,6 +14,10 @@ export default function ExplorarPage() {
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState('');
   const [aviso, setAviso] = useState('');
+  const [solicitudPara, setSolicitudPara] = useState(null);
+  const [mascotaSolicitudId, setMascotaSolicitudId] = useState('');
+  const [enviando, setEnviando] = useState(false);
+  const [detalleMascota, setDetalleMascota] = useState(null);
 
   useEffect(() => {
     let vigente = true;
@@ -28,6 +34,41 @@ export default function ExplorarPage() {
   }, []);
 
   const miMascota = misMascotas.find((item) => item.mascota_id === mascotaId);
+  const mascotasCompatibles = (perro) => misMascotas.filter((propia) =>
+    propia.eliminado !== true && propia.disponible_cruza === true &&
+    propia.pedigri?.estado === 'verificado' && propia.raza_id === perro.raza_id && propia.sexo !== perro.sexo
+  );
+
+  const abrirSolicitud = (perro) => {
+    const compatibles = mascotasCompatibles(perro);
+    if (!compatibles.length) {
+      setAviso('Necesitas una mascota disponible, verificada, de la misma raza y de sexo opuesto para solicitar esta cruza.');
+      return;
+    }
+    setAviso('');
+    setSolicitudPara(perro);
+    setMascotaSolicitudId(compatibles.some((item) => item.mascota_id === mascotaId) ? mascotaId : compatibles[0].mascota_id);
+  };
+
+  const enviarSolicitud = async (event) => {
+    event.preventDefault();
+    if (!solicitudPara || !mascotaSolicitudId || enviando) return;
+    setEnviando(true);
+    setError('');
+    try {
+      const match = await apiFetch('/matches', {
+        method: 'POST',
+        body: JSON.stringify({ miMascotaId: mascotaSolicitudId, suMascotaId: solicitudPara.mascota_id }),
+      });
+      setSolicitudPara(null);
+      navigate(`/matches/${match.match_id}`);
+    } catch (err) {
+      setError(err.message);
+      setSolicitudPara(null);
+    } finally {
+      setEnviando(false);
+    }
+  };
   const visibles = useMemo(() => candidatos.filter((perro) => {
     const texto = `${perro.nombre} ${perro.raza_nombre} ${perro.ciudad}`.toLocaleLowerCase();
     return (!soloRaza || !miMascota || (perro.raza_id === miMascota.raza_id && perro.sexo !== miMascota.sexo)) &&
@@ -101,8 +142,8 @@ export default function ExplorarPage() {
                     {perro.descripcion && <p className="line-clamp-2 text-sm leading-5 text-slate-600">{perro.descripcion}</p>}
                     <p className="text-xs text-slate-500">Responsable: <span className="font-semibold text-marino">{perro.dueno_nombre}</span></p>
                     <div className="flex gap-2 pt-1">
-                      <Link to={`/mascotas/${perro.mascota_id}`} className="btn-secondary flex-1 justify-center">Ver perfil</Link>
-                      <button type="button" disabled={!miMascota} onClick={() => setAviso('El envío de solicitudes se conectará en el siguiente paso; todavía no se registra ningún interés.')} className="btn-primary flex-1 justify-center disabled:cursor-not-allowed disabled:opacity-50" title={!miMascota ? 'Registra una mascota para iniciar solicitudes' : 'Solicitudes disponibles en la siguiente etapa'}><Heart className="h-4 w-4" /> Me interesa</button>
+                      <button type="button" onClick={() => setDetalleMascota(perro)} className="btn-secondary flex-1 justify-center">Ver perfil</button>
+                      <button type="button" onClick={() => abrirSolicitud(perro)} className="btn-primary flex-1 justify-center"><Heart className="h-4 w-4" /> Me interesa</button>
                     </div>
                   </div>
                 </article>
@@ -110,6 +151,31 @@ export default function ExplorarPage() {
             })}
           </div>
         )}
+
+        {solicitudPara && (
+          <div className="fixed inset-0 z-50 grid place-items-center bg-slate-950/50 p-4">
+            <form onSubmit={enviarSolicitud} className="w-full max-w-lg space-y-4 rounded-3xl bg-white p-6 shadow-2xl">
+              <div>
+                <span className="rounded-full bg-teal-50 px-3 py-1 text-xs font-bold text-teal-800">Nueva solicitud</span>
+                <h2 className="mt-3 text-xl font-black text-marino">¿Qué mascota quieres proponer?</h2>
+                <p className="mt-1 text-sm text-slate-500">Solicitud para {solicitudPara.nombre}. La otra persona recibirá una notificación.</p>
+              </div>
+              <label className="block text-sm font-semibold text-slate-700">Mi mascota
+                <select required value={mascotaSolicitudId} onChange={(event) => setMascotaSolicitudId(event.target.value)} className="input-field mt-1">
+                  {mascotasCompatibles(solicitudPara).map((mascota) => (
+                    <option key={mascota.mascota_id} value={mascota.mascota_id}>{mascota.nombre} · {mascota.raza_nombre} · {mascota.sexo}</option>
+                  ))}
+                </select>
+              </label>
+              {error && <p role="alert" className="rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
+              <div className="flex justify-end gap-2">
+                <button type="button" disabled={enviando} onClick={() => setSolicitudPara(null)} className="btn-secondary">Cancelar</button>
+                <button type="submit" disabled={!mascotaSolicitudId || enviando} className="btn-primary"><Heart className="h-4 w-4" />{enviando ? 'Enviando…' : 'Enviar solicitud'}</button>
+              </div>
+            </form>
+          </div>
+        )}
+        {detalleMascota && <MascotaDetallePage mascotaId={detalleMascota.mascota_id} initialMascota={detalleMascota} onClose={() => setDetalleMascota(null)} />}
       </div>
   );
 }

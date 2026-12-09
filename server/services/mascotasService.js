@@ -1,4 +1,5 @@
 import { AppError } from '../lib/errors.js';
+import { incrementarEstadisticas, slugCiudadEstadistica } from '../lib/estadisticas.js';
 import { generarUrlFirmada, obtenerMimeArchivo, subirArchivoPrivado } from '../lib/supabaseStorage.js';
 import { randomUUID } from 'node:crypto';
 
@@ -60,7 +61,7 @@ export function validarEdadReproductiva(fechaNacimiento, sexo, reglas = {}) {
   if (edad < minMeses || edad > maxMeses) {
     throw new AppError(
       'RN-10',
-      `La edad (${edad} meses) debe estar entre ${minMeses} y ${maxMeses} meses para ${sexo} (RN-10).`,
+      `La edad (${edad} meses) debe estar entre ${minMeses} y ${maxMeses} meses para ${sexo}.`,
       422
     );
   }
@@ -70,12 +71,12 @@ export function validarEdadReproductiva(fechaNacimiento, sexo, reglas = {}) {
 export function validarSaludMinima(salud) {
   // [RN-11] Rabia < 12 meses, desparasitado === true y ultima_revision < 12 meses
   if (!salud || salud.desparasitado !== true) {
-    throw new AppError('RN-11', 'La mascota debe estar desparasitada (RN-11).', 422);
+    throw new AppError('RN-11', 'La mascota debe estar desparasitada.', 422);
   }
   if (!dentroDeUltimos12Meses(salud.ultima_revision)) {
     throw new AppError(
       'RN-11',
-      'La última revisión veterinaria debe tener menos de 12 meses (RN-11).',
+      'La última revisión veterinaria debe tener menos de 12 meses.',
       422
     );
   }
@@ -85,7 +86,7 @@ export function validarSaludMinima(salud) {
   if (!tieneRabiaVigente) {
     throw new AppError(
       'RN-11',
-      'Debe contar con vacuna antirrábica aplicada hace menos de 12 meses (RN-11).',
+      'Debe contar con vacuna antirrábica aplicada hace menos de 12 meses.',
       422
     );
   }
@@ -155,7 +156,7 @@ export async function crearMascota(db, user, payload) {
   if (activasSnap.size >= maxMascotas) {
     throw new AppError(
       'RN-09',
-      `Alcanzaste el límite de ${maxMascotas} mascotas activas por usuario (RN-09).`,
+      `Alcanzaste el límite de ${maxMascotas} mascotas activas por usuario.`,
       422
     );
   }
@@ -264,11 +265,11 @@ export async function obtenerDetalleMascota(db, user, mascotaId) {
     fotos: await agregarUrlsFotos(m.fotos || []),
     edad_meses: calcularEdadMeses(m.fecha_nacimiento),
     // [RN-06] Solo datos públicos del dueño (nunca teléfono ni correo)
-    dueno_reputacion: dueno?.reputacion || { promedio: 0, total: 0 },
+    dueno_reputacion: dueno?.reputacion?.total >= 3 ? dueno.reputacion : { promedio: null, total: 0 },
   };
 
   if (!esDuenoOAdmin && resultado.pedigri) {
-    const { ruta_certificado: _omit, ...pedigriPublico } = resultado.pedigri;
+    const { ruta_certificado: _omit, motivo_revision: _motivoRevision, ...pedigriPublico } = resultado.pedigri;
     resultado.pedigri = pedigriPublico;
     resultado.fotos = resultado.fotos.map(({ ruta: _ruta, ...foto }) => foto);
   }
@@ -300,23 +301,45 @@ export async function editarMascota(db, user, mascotaId, payload) {
     updates.salud = { ...payload.salud, avalada_por_vet: false };
   }
 
-  // [RN-15] Cambios sensibles en mascota verificada reinician pedigrí a pendiente y ocultan de Explorar
+  const normalizarSalud = (salud = {}) => ({
+    vacunas: (salud.vacunas || [])
+      .map((vacuna) => ({ nombre: vacuna.nombre || '', fecha: vacuna.fecha || '' }))
+      .sort((a, b) => a.nombre.localeCompare(b.nombre) || a.fecha.localeCompare(b.fecha)),
+    desparasitado: salud.desparasitado === true,
+    ultima_revision: salud.ultima_revision || '',
+  });
+  const cambioSalud = Boolean(payload.salud) &&
+    JSON.stringify(normalizarSalud(payload.salud)) !== JSON.stringify(normalizarSalud(actual.salud));
+
+  // [RN-15] Cambios de identidad, pedigrí o salud requieren una nueva revisión administrativa.
   const cambioSensible =
     (payload.raza_id && payload.raza_id !== actual.raza_id) ||
     (payload.sexo && payload.sexo !== actual.sexo) ||
     (payload.fecha_nacimiento && payload.fecha_nacimiento !== actual.fecha_nacimiento);
 
-  if (cambioSensible && actual.pedigri?.estado === 'verificado') {
+  const requiereRevision = cambioSensible || cambioSalud;
+  if (requiereRevision && actual.pedigri?.estado === 'verificado') {
     updates.pedigri = {
       ...actual.pedigri,
       estado: 'pendiente',
       verificado_por: null,
       verificado_en: null,
+      motivo_revision: cambioSalud ? 'salud_actualizada' : 'datos_identidad_actualizados',
     };
     updates.disponible_cruza = false;
   }
 
   await ref.update(updates);
+  if (requiereRevision && actual.pedigri?.estado === 'verificado') {
+    // [RN-33] El cambio de datos sensibles mueve el perfil de verificado a pendiente.
+    const ajustes = { mascotas_verificadas: -1, mascotas_pendientes: 1 };
+    await incrementarEstadisticas(db, {
+      ciudadId: slugCiudadEstadistica(actual.ciudad),
+      ciudadNombre: actual.ciudad || 'Sin ciudad',
+      global: ajustes,
+      ciudad: ajustes,
+    });
+  }
   const updated = (await ref.get()).data();
   return { ...updated, edad_meses: calcularEdadMeses(updated.fecha_nacimiento) };
 }
@@ -336,13 +359,13 @@ export async function cambiarDisponibilidad(db, user, mascotaId, disponible_cruz
     if (mascota.pedigri?.estado !== 'verificado') {
       throw new AppError(
         'RN-17',
-        'El pedigrí debe estar verificado por un administrador para activar disponibilidad (RN-17).',
+        'El pedigrí debe estar verificado por un administrador para activar disponibilidad.',
         422
       );
     }
     // [RN-08] Al menos 1 foto
     if (!mascota.fotos || mascota.fotos.length < 1) {
-      throw new AppError('RN-08', 'La mascota requiere al menos 1 fotografía (RN-08).', 422);
+      throw new AppError('RN-08', 'La mascota requiere al menos 1 fotografía.', 422);
     }
     const reglas = await obtenerConfigReglas(db);
     validarEdadReproductiva(mascota.fecha_nacimiento, mascota.sexo, reglas);
@@ -384,7 +407,7 @@ export async function archivarMascota(db, user, mascotaId) {
   if (tieneActivo) {
     throw new AppError(
       'RN-12',
-      'No puedes archivar una mascota con solicitudes o matches activos (RN-12).',
+      'No puedes archivar una mascota con solicitudes o matches activos.',
       409
     );
   }
@@ -398,6 +421,17 @@ export async function archivarMascota(db, user, mascotaId) {
     eliminado_en: now,
     actualizado_en: now,
   });
+
+  if (mascota.pedigri?.estado === 'verificado' || mascota.pedigri?.estado === 'pendiente') {
+    const campo = mascota.pedigri.estado === 'verificado' ? 'mascotas_verificadas' : 'mascotas_pendientes';
+    const ajustes = { [campo]: -1 };
+    await incrementarEstadisticas(db, {
+      ciudadId: slugCiudadEstadistica(mascota.ciudad),
+      ciudadNombre: mascota.ciudad || 'Sin ciudad',
+      global: ajustes,
+      ciudad: ajustes,
+    });
+  }
 
   const activasSnap = await db
     .collection('mascotas')
@@ -433,7 +467,7 @@ export async function registrarFotos(db, user, mascotaId, files) {
   const actuales = mascota.fotos || [];
   // [RN-09] Máximo 6 fotos por mascota (JPG/PNG/WebP <= 5 MB)
   if (actuales.length + files.length > 6) {
-    throw new AppError('RN-09', 'Máximo 6 fotos permitidas por mascota (RN-09).', 422);
+    throw new AppError('RN-09', 'Máximo 6 fotos permitidas por mascota.', 422);
   }
 
   const nuevas = [];
@@ -443,7 +477,7 @@ export async function registrarFotos(db, user, mascotaId, files) {
     if (!ALLOWED_IMAGE_MIMES.has(mime) || file.size > MAX_IMAGE_BYTES || !verificarMagicBytes(file.buffer, mime)) {
       throw new AppError(
         'RN-09',
-        'Cada foto debe ser JPG, PNG o WebP de máximo 5 MB (RN-09).',
+        'Cada foto debe ser JPG, PNG o WebP de máximo 5 MB.',
         400
       );
     }
@@ -480,7 +514,7 @@ export async function registrarPedigri(db, user, mascotaId, payload, file) {
   assertPropietarioOAdmin(user, mascota);
 
   if (!file) {
-    throw new AppError('RN-13', 'Debes adjuntar el certificado de pedigrí en PDF o JPG (RN-13).', 400);
+    throw new AppError('RN-13', 'Debes adjuntar el certificado de pedigrí en PDF o JPG.', 400);
   }
 
   const mime = (file.mimetype || '').toLowerCase();
@@ -492,7 +526,7 @@ export async function registrarPedigri(db, user, mascotaId, payload, file) {
   const formato = formatosCertificado.get(mime);
   // [RN-09] Certificado PDF o JPG/JPEG <= 10 MB
   if (!formato || file.size > MAX_PDF_BYTES || !formato.valido) {
-    throw new AppError('RN-09', 'El certificado debe ser un PDF o una imagen JPG válida de máximo 10 MB (RN-09).', 400);
+    throw new AppError('RN-09', 'El certificado debe ser un PDF o una imagen JPG válida de máximo 10 MB.', 400);
   }
 
   const numeroNormalizado = normalizarNumeroPedigri(payload.numero_registro);
@@ -507,7 +541,7 @@ export async function registrarPedigri(db, user, mascotaId, payload, file) {
     if (regSnap.exists && regSnap.data().mascota_id !== mascotaId) {
       throw new AppError(
         'RN-16',
-        `El número de registro ${numeroNormalizado} ya está asignado a otro ejemplar (RN-16).`,
+        `El número de registro ${numeroNormalizado} ya está asignado a otro ejemplar.`,
         409
       );
     }
@@ -549,6 +583,19 @@ export async function registrarPedigri(db, user, mascotaId, payload, file) {
     disponible_cruza: false,
     actualizado_en: now,
   });
+
+  if (mascota.pedigri?.estado !== 'pendiente') {
+    const ajustes = {
+      mascotas_pendientes: 1,
+      ...(mascota.pedigri?.estado === 'verificado' ? { mascotas_verificadas: -1 } : {}),
+    };
+    await incrementarEstadisticas(db, {
+      ciudadId: slugCiudadEstadistica(mascota.ciudad),
+      ciudadNombre: mascota.ciudad || 'Sin ciudad',
+      global: ajustes,
+      ciudad: ajustes,
+    });
+  }
 
   return (await ref.get()).data();
 }

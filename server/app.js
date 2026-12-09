@@ -11,6 +11,10 @@ import mascotasRoutes from './routes/mascotas.js';
 import adminRoutes from './routes/admin.js';
 import demoRoutes from './routes/demo.js';
 import explorarRoutes from './routes/explorar.js';
+import matchesRoutes from './routes/matches.js';
+import reportesRoutes from './routes/reportes.js';
+import notificacionesRoutes from './routes/notificaciones.js';
+import estadisticasRoutes from './routes/estadisticas.js';
 
 const app = express();
 
@@ -46,7 +50,8 @@ app.use(express.json({ limit: '100kb' }));
 
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 300,
+  // Permite varias sesiones activas tras NAT mientras conserva un techo contra abuso.
+  max: Number(process.env.API_RATE_LIMIT_MAX || 900),
   standardHeaders: true,
   legacyHeaders: false,
   skip: () => process.env.NODE_ENV === 'test',
@@ -84,6 +89,10 @@ app.get('/api/catalogos/razas', async (_req, res, next) => {
 app.use('/api/usuarios', usuariosRoutes);
 app.use('/api/mascotas', mascotasRoutes);
 app.use('/api/explorar', explorarRoutes);
+app.use('/api/matches', matchesRoutes);
+app.use('/api/reportes', reportesRoutes);
+app.use('/api/notificaciones', notificacionesRoutes);
+app.use('/api/estadisticas', estadisticasRoutes);
 app.use('/api/admin', adminRoutes);
 
 if (isDemoModeEnabled()) {
