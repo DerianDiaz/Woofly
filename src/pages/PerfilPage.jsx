@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { RefreshCw } from 'lucide-react';
 import { apiFetch } from '../lib/api.js';
 import { useAuth } from '../hooks/useAuth.jsx';
 import { CIUDADES } from '../lib/catalogos.js';
@@ -11,6 +12,25 @@ export default function PerfilPage() {
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const [saving, setSaving] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const handleRefresh = async () => {
+    setMsg('');
+    setErr('');
+    setRefreshing(true);
+    try {
+      const updated = await apiFetch('/usuarios/me');
+      setPerfil(updated);
+      setNombre(updated.nombre || '');
+      setTelefono(updated.telefono || '');
+      setCiudad(updated.ubicacion?.ciudad || CIUDADES[0].ciudad);
+      setMsg('Perfil y puntuaciones actualizados.');
+    } catch (error) {
+      setErr(error.message || 'No se pudo actualizar el perfil.');
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   const handleSave = async (e) => {
     e.preventDefault();
@@ -51,6 +71,18 @@ export default function PerfilPage() {
         </div>
       </div>
 
+      <div className="flex justify-end">
+        <button
+          type="button"
+          onClick={handleRefresh}
+          disabled={refreshing || saving}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 disabled:cursor-wait disabled:opacity-50"
+          aria-label="Actualizar perfil y puntuaciones"
+        >
+          <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+          {refreshing ? 'Actualizando...' : 'Actualizar'}
+        </button>
+      </div>
       {err && <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700">{err}</p>}
       {msg && <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs text-emerald-800">{msg}</p>}
 

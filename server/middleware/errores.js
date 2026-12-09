@@ -18,7 +18,7 @@ export function manejadorErrores(err, _req, res, _next) {
   }
 
   if (err instanceof ZodError) {
-    const detalle = err.errors[0];
+    const detalle = err.issues?.[0] || err.errors?.[0];
     const campo = detalle?.path?.join('.') || 'entrada';
     return res.status(400).json({
       error: {

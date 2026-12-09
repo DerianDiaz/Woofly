@@ -15,7 +15,7 @@
 | Capa | Tecnología | Plataforma / Notas |
 | :--- | :--- | :--- |
 | **Frontend (SPA)** | React 18 + Vite + React Router + Tailwind CSS + `react-hook-form` + Zod + Recharts | Netlify (despliegue continuo desde `main`, SPA fallback `/* /index.html 200`). |
-| **Backend / API** | Node.js 20 + Express + `serverless-http` | Netlify Functions (`netlify/functions/api.js` bajo `/api/*`) consumiendo lógica pura en `server/`. |
+| **Backend / API** | Node.js 22.12+ + Express + `serverless-http` | Netlify Functions (`netlify/functions/api.js` bajo `/api/*`) consumiendo lógica pura en `server/`. |
 | **Base de Datos** | Firebase Firestore (NoSQL documental) | Plan Spark gratuito. Lecturas directas mínimas por usuario; escrituras de negocio solo vía Admin SDK. |
 | **Autenticación** | Firebase Authentication (correo + contraseña; verificación exigida en producción y configurable localmente) | Roles asignados en servidor mediante Custom Claims + `usuarios/{uid}.rol`. |
 | **Almacenamiento de Archivos** | **Supabase Storage** (Plan gratuito sin tarjeta) | Bucket privado (`woofly-archivos`) para fotos (`JPG/PNG/WebP <= 5 MB`) y certificados pedigrí (`PDF/JPG <= 10 MB`) con URLs firmadas desde el backend. |

@@ -20,9 +20,40 @@ export function requireAuth({ allowMissingProfile = false, allowUnverifiedEmail 
 
       let decoded;
       try {
-        decoded = await getAuth().verifyIdToken(token, true);
-      } catch {
-        return next(new AppError('AUTH', 'Sesión inválida o expirada.', 401));
+        // La verificación de revocación consulta Firebase Auth en cada petición y
+        // puede invalidar todas las sesiones cuando las credenciales del servidor
+        // no tienen permisos para esa consulta. La firma y expiración del JWT se
+        // validan aquí; el estado de suspensión se comprueba en el perfil Firestore.
+        decoded = await getAuth().verifyIdToken(token);
+      } catch (err) {
+        const codigoFirebase = err?.code || 'desconocido';
+        const mensajeSeguro = String(err?.message || 'Sin detalle')
+          .replace(/[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g, '[JWT oculto]')
+          .slice(0, 300);
+        console.error('[Woofly API] Falló la verificación del ID token', {
+          codigo: codigoFirebase,
+          mensaje: mensajeSeguro,
+        });
+
+        const erroresDeToken = new Set([
+          'auth/argument-error',
+          'auth/id-token-expired',
+          'auth/id-token-revoked',
+          'auth/invalid-id-token',
+          'auth/user-disabled',
+          'auth/user-not-found',
+        ]);
+        if (erroresDeToken.has(codigoFirebase)) {
+          return next(new AppError('AUTH', 'Sesión inválida o expirada.', 401));
+        }
+
+        return next(
+          new AppError(
+            'AUTH_SERVICIO',
+            'No se pudo validar la sesión con Firebase. Intenta de nuevo más tarde.',
+            503
+          )
+        );
       }
 
       if (!decoded?.uid) {

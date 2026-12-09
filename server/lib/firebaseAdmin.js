@@ -1,4 +1,6 @@
-import admin from 'firebase-admin';
+import { cert, getApps, initializeApp } from 'firebase-admin/app';
+import { getAuth as getAdminAuth } from 'firebase-admin/auth';
+import { getFirestore as getAdminFirestore } from 'firebase-admin/firestore';
 import { getDemoDb, isDemoModeEnabled } from './demoStore.js';
 
 let dbInstance = null;
@@ -38,26 +40,26 @@ export function initFirebaseAdmin() {
     process.env.FIREBASE_AUTH_EMULATOR_HOST ||= '127.0.0.1:9099';
   }
 
-  if (admin.apps.length === 0) {
+  if (getApps().length === 0) {
     const projectId = process.env.FIREBASE_PROJECT_ID || 'woofly-local-dev';
     const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
     const rawKey = process.env.FIREBASE_PRIVATE_KEY;
 
     if (clientEmail && rawKey) {
-      admin.initializeApp({
-        credential: admin.credential.cert({
+      initializeApp({
+        credential: cert({
           projectId,
           clientEmail,
           privateKey: rawKey.replace(/\\n/g, '\n'),
         }),
       });
     } else {
-      admin.initializeApp({ projectId });
+      initializeApp({ projectId });
     }
   }
 
-  dbInstance = admin.firestore();
-  authInstance = admin.auth();
+  dbInstance = getAdminFirestore();
+  authInstance = getAdminAuth();
 }
 
 export function getDb() {
@@ -74,5 +76,3 @@ export function setTestFirebaseAdapters({ db, auth }) {
   dbInstance = db;
   authInstance = auth;
 }
-
-export { admin };

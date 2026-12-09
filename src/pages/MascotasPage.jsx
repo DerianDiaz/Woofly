@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Heart, PawPrint, Plus } from 'lucide-react';
+import { PawPrint, Plus } from 'lucide-react';
 import { apiFetch } from '../lib/api.js';
 import MascotaDetallePage from './MascotaDetallePage.jsx';
 

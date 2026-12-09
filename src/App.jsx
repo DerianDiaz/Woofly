@@ -1,25 +1,27 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './hooks/useAuth.jsx';
 import ProtectedRoute from './routes/ProtectedRoute.jsx';
-import InicioLandingPage from './pages/InicioLandingPage.jsx';
-import RegistroPage from './pages/RegistroPage.jsx';
-import LoginPage from './pages/LoginPage.jsx';
-import PerfilPage from './pages/PerfilPage.jsx';
-import MascotasPage from './pages/MascotasPage.jsx';
-import MascotaFormPage from './pages/MascotaFormPage.jsx';
-import MascotaDetallePage from './pages/MascotaDetallePage.jsx';
-import AdminVerificacionesPage from './pages/AdminVerificacionesPage.jsx';
-import PantallaBase from './pages/PantallaBase.jsx';
-import ErrorPage from './pages/ErrorPage.jsx';
-import ExplorarPage from './pages/ExplorarPage.jsx';
-import DemoWorkspacePage from './pages/DemoWorkspacePage.jsx';
-import MatchesPage from './pages/MatchesPage.jsx';
-import MatchChatPage from './pages/MatchChatPage.jsx';
-import CruzasPage from './pages/CruzasPage.jsx';
-import EstadisticasPage from './pages/EstadisticasPage.jsx';
-import AdminUsuariosPage from './pages/AdminUsuariosPage.jsx';
-import PanelUsuarioPage from './pages/PanelUsuarioPage.jsx';
 import { useAuth } from './hooks/useAuth.jsx';
+
+const InicioLandingPage = lazy(() => import('./pages/InicioLandingPage.jsx'));
+const RegistroPage = lazy(() => import('./pages/RegistroPage.jsx'));
+const LoginPage = lazy(() => import('./pages/LoginPage.jsx'));
+const PerfilPage = lazy(() => import('./pages/PerfilPage.jsx'));
+const MascotasPage = lazy(() => import('./pages/MascotasPage.jsx'));
+const MascotaFormPage = lazy(() => import('./pages/MascotaFormPage.jsx'));
+const MascotaDetallePage = lazy(() => import('./pages/MascotaDetallePage.jsx'));
+const AdminVerificacionesPage = lazy(() => import('./pages/AdminVerificacionesPage.jsx'));
+const PantallaBase = lazy(() => import('./pages/PantallaBase.jsx'));
+const ErrorPage = lazy(() => import('./pages/ErrorPage.jsx'));
+const ExplorarPage = lazy(() => import('./pages/ExplorarPage.jsx'));
+const DemoWorkspacePage = lazy(() => import('./pages/DemoWorkspacePage.jsx'));
+const MatchesPage = lazy(() => import('./pages/MatchesPage.jsx'));
+const MatchChatPage = lazy(() => import('./pages/MatchChatPage.jsx'));
+const CruzasPage = lazy(() => import('./pages/CruzasPage.jsx'));
+const EstadisticasPage = lazy(() => import('./pages/EstadisticasPage.jsx'));
+const AdminUsuariosPage = lazy(() => import('./pages/AdminUsuariosPage.jsx'));
+const PanelUsuarioPage = lazy(() => import('./pages/PanelUsuarioPage.jsx'));
 
 function Workspace({ page, id, titulo, descripcion, prioridad }) {
   const { isDemoLocal, perfil } = useAuth();
@@ -43,6 +45,7 @@ export default function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
+        <Suspense fallback={<div role="status" className="grid min-h-screen place-items-center text-sm font-semibold text-slate-500">Cargando pantalla…</div>}>
         <Routes>
           {/* P-01, P-02, P-03 Públicas */}
           <Route path="/" element={<InicioLandingPage />} />
@@ -210,6 +213,7 @@ export default function App() {
           <Route path="/403" element={<ErrorPage tipo="403" />} />
           <Route path="*" element={<ErrorPage tipo="404" />} />
         </Routes>
+        </Suspense>
       </BrowserRouter>
     </AuthProvider>
   );
