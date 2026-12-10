@@ -48,6 +48,7 @@ En la consulta agregada del 10 de diciembre de 2026 se encontraron **13 document
 - Noel Eduardo Castro Bejarano — 240010066
 - Derian Ernesto Bojorquez Diaz — 240010069
 - Luis Said Gil Paez — 240010067
+- Jesús Eduardo Medel Padilla — 240010076
 
 ## Estructura del repositorio
 
