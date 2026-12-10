@@ -13,7 +13,7 @@
 - Luis Said Gil Paez — `240010067`
 
 ## Aplicación en vivo
-URL: *(Pendiente de primer deploy en Netlify)*
+URL: https://woofly-rr7f.netlify.app/
 
 ## Cuentas de prueba
 
