@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { createUserWithEmailAndPassword, sendEmailVerification } from 'firebase/auth';
+import { createUserWithEmailAndPassword } from 'firebase/auth';
 import { auth } from '../lib/firebase.js';
 import { apiFetch } from '../lib/api.js';
 import { useAuth } from '../hooks/useAuth.jsx';
@@ -17,13 +17,11 @@ export default function RegistroPage() {
   const [telefono, setTelefono] = useState('');
   const [ciudad, setCiudad] = useState(CIUDADES[0].ciudad);
   const [error, setError] = useState('');
-  const [aviso, setAviso] = useState('');
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
-    setAviso('');
     setLoading(true);
 
     const ubicacion = CIUDADES.find((c) => c.ciudad === ciudad) || CIUDADES[0];
@@ -55,16 +53,9 @@ export default function RegistroPage() {
         method: 'POST',
         body: JSON.stringify(perfilPayload),
       });
-      const requiereVerificacion =
-        import.meta.env.PROD || import.meta.env.VITE_REQUIRE_VERIFIED_EMAIL !== 'false';
-      if (requiereVerificacion) await sendEmailVerification(cred.user);
       setPerfil(perfil);
       setUser({ uid: cred.user.uid, email: cred.user.email });
-      if (requiereVerificacion) {
-        setAviso('Cuenta creada. Revisa tu correo para verificarlo antes de operar.');
-      } else {
-        navigate('/panel');
-      }
+      navigate('/panel');
     } catch (err) {
       if (err.code === 'auth/email-already-in-use') {
         setError(
@@ -94,12 +85,6 @@ export default function RegistroPage() {
             {error}
           </p>
         )}
-        {aviso && (
-          <p className="mt-3 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">
-            {aviso}
-          </p>
-        )}
-
         <form onSubmit={handleSubmit} className="mt-4 space-y-3">
           <input
             type="text"

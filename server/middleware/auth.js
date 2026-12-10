@@ -10,7 +10,7 @@ export function extractBearerToken(header = '') {
 /**
  * Middleware de autenticación Firebase JWT + verificación de cuenta activa (RN-01, RN-04).
  */
-export function requireAuth({ allowMissingProfile = false, allowUnverifiedEmail = false } = {}) {
+export function requireAuth({ allowMissingProfile = false } = {}) {
   return async (req, _res, next) => {
     try {
       const token = extractBearerToken(req.headers.authorization);
@@ -58,15 +58,6 @@ export function requireAuth({ allowMissingProfile = false, allowUnverifiedEmail 
 
       if (!decoded?.uid) {
         return next(new AppError('AUTH', 'Token inválido.', 401));
-      }
-
-      // [RN-01] Se puede omitir solo en desarrollo local; producción siempre exige verificación.
-      const requiereVerificacion =
-        process.env.NODE_ENV === 'production' || process.env.REQUIRE_VERIFIED_EMAIL !== 'false';
-      if (!allowUnverifiedEmail && requiereVerificacion && decoded.email_verified === false) {
-        return next(
-          new AppError('RN-01', 'Debes verificar tu correo electrónico antes de operar.', 403)
-        );
       }
 
       const db = getDb();

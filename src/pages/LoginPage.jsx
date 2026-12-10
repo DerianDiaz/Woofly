@@ -59,8 +59,12 @@ export default function LoginPage() {
       if (err.codigo === 'PERFIL_REQUERIDO') {
         setPerfilPendiente(true);
         setError('Esta cuenta existe, pero falta completar su perfil de Woofly. Llena los datos para terminar el registro.');
+      } else if (
+        ['auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found'].includes(err.code)
+      ) {
+        setError('Correo o contraseña incorrectos. Verifica tus datos e inténtalo de nuevo.');
       } else {
-      setError(err.message || 'Credenciales incorrectas.');
+        setError(err.message || 'No se pudo iniciar sesión. Inténtalo de nuevo.');
       }
     } finally {
       setLoading(false);

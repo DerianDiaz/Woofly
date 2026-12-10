@@ -14,7 +14,7 @@ const router = Router();
 
 router.post(
   '/me',
-  requireAuth({ allowMissingProfile: true, allowUnverifiedEmail: true }),
+  requireAuth({ allowMissingProfile: true }),
   validateBody(crearPerfilSchema),
   async (req, res, next) => {
     try {
@@ -28,7 +28,7 @@ router.post(
 
 router.get(
   '/me',
-  requireAuth({ allowMissingProfile: false, allowUnverifiedEmail: true }),
+  requireAuth(),
   async (req, res, next) => {
     try {
       const perfil = await obtenerPerfilPropio(getDb(), req.user.uid);

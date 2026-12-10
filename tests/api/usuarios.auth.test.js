@@ -92,22 +92,23 @@ describe('Usuarios y Autenticación (RN-01..RN-06)', () => {
     expect(res.body.error.codigo).toBe('RN-04');
   });
 
-  it('RN-01 y RN-06: Correo no verificado bloquea PATCH /me y perfil-publico oculta teléfono y correo', async () => {
-    await request(app)
+  it('RN-01 y RN-06: Cuenta sin correo verificado puede operar y perfil-publico oculta teléfono y correo', async () => {
+    const created = await request(app)
       .post('/api/usuarios/me')
-      .set('Authorization', 'Bearer tok-ana')
+      .set('Authorization', 'Bearer tok-unverified')
       .send({
-        nombre: 'Ana López',
+        nombre: 'No Verificado',
         telefono: '6731234567',
         ubicacion: { ciudad: 'Guamúchil', estado: 'Sinaloa', pais: 'MX', lat: 25.462, lng: -108.087 },
       });
+    expect(created.status).toBe(201);
 
-    const unv = await request(app)
+    const updated = await request(app)
       .patch('/api/usuarios/me')
       .set('Authorization', 'Bearer tok-unverified')
       .send({ nombre: 'Intento' });
-    expect(unv.status).toBe(403);
-    expect(unv.body.error.codigo).toBe('RN-01');
+    expect(updated.status).toBe(200);
+    expect(updated.body.nombre).toBe('Intento');
 
     const pub = await request(app)
       .get('/api/usuarios/uid_ana/perfil-publico')
