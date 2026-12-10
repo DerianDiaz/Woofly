@@ -12,20 +12,20 @@
 | /api/health | 200 | La función API responde |
 | /api/mascotas/mias (sin iniciar sesión) | 401 | La ruta protegida existe |
 | /api/admin/usuarios (sin iniciar sesión) | 401 | La ruta protegida existe |
-| /api/catalogos/razas | 500 | Error al consultar catálogo/configuración cloud |
-| /api/estadisticas/publicas | 404 | Ruta presente en develop, ausente en el deploy observado |
-| /api/matches, /api/reportes, /api/notificaciones, /api/estadisticas | 404 | Rutas presentes en develop, ausentes en el deploy observado |
+| /api/catalogos/razas | 502 | La función no carga credenciales predeterminadas de Firebase Admin |
+| /api/estadisticas/publicas | 502 | La función no carga credenciales predeterminadas de Firebase Admin |
+| /api/matches, /api/reportes, /api/notificaciones, /api/estadisticas | 502 | Rutas desplegadas; la función falla al acceder a Firebase Admin |
 
-- GitHub: al revisar, develop tiene el código más reciente y main está atrasada. No se confirmó en el panel de Netlify qué rama origina el deploy.
+- GitHub: `main` y `develop` quedaron en el commit `58077ce` el 10 de diciembre de 2026. No se confirmó en el panel de Netlify qué rama origina el deploy.
 - Configuración: netlify.toml, build npm run build, salida dist, función netlify/functions.
 
-## Pendientes de entrega confirmados por el equipo
+## Estado de acceso y datos
 
-- Invitar al docente al repositorio privado de GitHub y verificar que acepte la invitación. La invitación aún no se ha enviado.
-- Consultar en Firebase cuántos documentos/perfiles de perros existen en el entorno cloud. El equipo no conoce el total; compáralo con el mínimo de 10–15 registros que pide la rúbrica. Los fixtures de DEMO_LOCAL no cuentan.
-- Revisar que el README incluya acceso de evaluación una vez que el docente tenga permisos; no publicar contraseñas ni secretos.
+- La colección `mascotas` contiene 13 documentos; 7 no están archivados, según consulta agregada del 10 de diciembre de 2026.
+- El docente todavía no ha sido invitado al repositorio privado de GitHub.
+- Las credenciales de evaluación no están almacenadas en el repositorio; se comparten de forma privada.
 
-La web está accesible, pero la API observada no incluye varias rutas del código actual. Si Netlify despliega main, integra develop por Pull Request y espera el nuevo deploy; después revisa la rama conectada y vuelve a consultar estas rutas. La respuesta 200 de health no basta para declarar publicada toda la aplicación.
+La inspección del cuerpo de error de Netlify identificó `Could not load the default credentials`. Firebase Admin está configurado localmente, pero Netlify no está recibiendo las credenciales de cuenta de servicio (`FIREBASE_CLIENT_EMAIL` y `FIREBASE_PRIVATE_KEY`). El proyecto y la clave privada deben configurarse como variables de entorno de la función; nunca se publican en GitHub. Tras guardar las variables, vuelve a desplegar y verifica que las rutas de Firestore respondan sin 502.
 
 ## Configurar otro entorno
 

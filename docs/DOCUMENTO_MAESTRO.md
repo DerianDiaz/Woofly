@@ -6,7 +6,7 @@ Woofly es una aplicación web académica para que dueños registren perros, pres
 
 Roles actuales: usuario y admin. No hay rol veterinario, registro de camadas ni función para resolver disputas desde administración. La demo local existe para desarrollo de interfaz; el sitio publicado está en https://woofly-rr7f.netlify.app/.
 
-Estado de entrega: el docente aún no ha sido invitado al repositorio privado. El equipo no ha confirmado el número de perros en Firestore; verificar el mínimo requerido en la rúbrica. Al 10 de diciembre de 2026, la web y /api/health respondieron 200, pero la API publicada no expuso varias rutas presentes en develop y el catálogo de razas devolvió 500. Por ello no se afirma que la versión actual esté desplegada correctamente; véase docs/PREPARACION_DESPLIEGUE.md.
+Estado del despliegue al 10 de diciembre de 2026: la web y /api/health responden 200; las operaciones que consultan Firestore devuelven 502 porque Netlify no carga las credenciales predeterminadas de Firebase Admin. Firestore contiene 13 documentos en mascotas, 7 no archivados. Véase docs/PREPARACION_DESPLIEGUE.md para la evidencia de publicación.
 
 ## Requisitos y decisión técnica
 
@@ -117,7 +117,7 @@ Los valores son ficticios; no son credenciales ni datos que deban cargarse.
 3. **Explorar, solicitud y chat:** la API consulta mascotas elegibles, crea la solicitud en transacción y permite respuesta del receptor; participantes confirmados conversan.
 4. **Reporte y métricas:** un participante reporta la cruza; la contraparte confirma o disputa; la confirmación doble actualiza el match, contadores y notificaciones.
 
-La web y /api/health respondieron HTTP 200, pero rutas nuevas de matches, reportes, notificaciones y estadísticas devolvieron 404; el catálogo devolvió 500. El deploy observado no acredita que la versión actual de develop esté publicada. La presentación debe usar cuentas de evaluación para demostrar flujos autenticados después de publicar el código vigente.
+La web y /api/health responden HTTP 200, pero las operaciones que consultan Firestore devuelven 502 porque Netlify no carga las credenciales predeterminadas de Firebase Admin. Main y develop están sincronizadas en el commit 58077ce. La presentación debe usar cuentas de evaluación para demostrar flujos autenticados después de configurar Firebase Admin en producción.
 
 ## Pantallas
 
