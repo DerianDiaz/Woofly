@@ -1,33 +1,38 @@
 # Seguridad en la nube — Woofly
 
-## Alcance de cuentas
+Describe controles presentes en el código y configuración versionada. HTTP 200 en la web y endpoint de salud acredita disponibilidad básica, no cada control autenticado ni el estado actual de las consolas cloud.
 
-La aplicación contempla únicamente los roles `usuario` y `admin`. El registro público crea siempre `usuario`; el cliente no puede enviar `rol` ni `estado`. El rol `admin` se asigna por operación administrativa segura. El campo opcional `perfil_criador` es descriptivo y no modifica permisos. No hay rutas de veterinario activas en esta versión.
+## Identidad y autorización
 
-## Controles implementados en el repositorio
+- Firebase Authentication autentica al usuario. El backend verifica el token y usa el UID verificado.
+- El registro asigna usuario. admin se provisiona mediante scripts/set-user-role.js con credenciales de servidor.
+- Middleware aplica autenticación, estado y rol a rutas protegidas.
+- Esquemas Zod estrictos rechazan campos desconocidos para impedir cambios de rol/estado desde cliente.
+- Los servicios verifican propiedad y participación en mascotas, matches, reportes y mensajes.
 
-- Firebase Authentication identifica al usuario; el backend verifica el token y toma el UID de la identidad verificada.
-- Los endpoints protegidos aplican middleware de autenticación y rol. Las entradas de negocio se validan con Zod y esquemas estrictos.
-- Firestore se escribe desde el servidor con Firebase Admin SDK; las reglas del cliente deniegan escrituras directas a colecciones protegidas.
-- Express usa Helmet, CORS configurado por `APP_ORIGIN`, límite de JSON de 100 KB y rate limiting para `/api`.
-- Supabase Storage se configura como bucket privado; las claves del servidor deben residir en variables de entorno, nunca en el repositorio.
-- Fotos y pedigrí se validan en backend por tamaño, MIME y firma binaria; las fotos se sirven con URLs firmadas de una hora y los certificados PDF/JPG con URL firmada de cinco minutos, previa comprobación de propiedad. El bucket permanece privado.
-- Las bajas de negocio usan archivado lógico. Las acciones administrativas vigentes quedan en auditoría.
+## Firestore
 
-## Configuración y despliegue
+- Las escrituras de negocio pasan por Firebase Admin SDK.
+- firestore.rules deniega escrituras directas a documentos de negocio y limita lecturas por propietario, participante o admin, según colección. Estadísticas internas: solo admin.
+- Índices requeridos declarados en firestore.indexes.json.
+- Pruebas en tests/rules/firestore.rules.test.js, ejecutadas con npm run test:rules y Firebase Emulator Suite.
 
-`.env` y `.env.local` están excluidos por `.gitignore`. `.env.example` documenta nombres de configuración sin credenciales. El frontend y la API están preparados para Netlify y Firebase; los secretos productivos deben configurarse en el panel del proveedor. El modo `DEMO_LOCAL` solo sirve para desarrollo local y no demuestra persistencia cloud.
+Reglas e índices en Git no demuestran que coincidan con el proyecto Firebase publicado. Para certificar el estado cloud hay que revisar la consola y probar el flujo publicado.
 
-## Verificación pendiente para la entrega
+## Archivos y HTTP
 
-No declarar controles como verificados en producción hasta aportar evidencia de despliegue. Antes de entregar, completar y registrar:
+- Supabase Storage usa bucket privado.
+- El backend valida tamaño, MIME y firma del archivo; devuelve URLs firmadas temporales después de comprobar permisos.
+- Express configura Helmet, CORS por APP_ORIGIN, límite JSON y rate limit en /api.
+- netlify.toml configura función API, fallback SPA y cabeceras. Web y /api/health respondieron HTTP 200 el 10 de diciembre de 2026, pero varias rutas nuevas respondieron 404 y el catálogo devolvió 500. No se debe tomar la respuesta de salud como evidencia de que el deploy incluye la versión actual de develop.
 
-1. URL de la aplicación publicada y respuesta de `/api/health`.
-2. Reglas e índices de Firestore desplegados y pruebas con Emulator Suite.
-3. Pruebas de acceso: sin token (`401`), usuario en ruta admin (`403`), IDOR (`404`) y mass assignment (`400`).
-4. Deploy Preview comprobado por HTTPS, CORS, cabeceras seguras y subida privada de archivos.
-5. Usuarios de prueba de `usuario` y `admin`, creados para evaluación; no publicar credenciales productivas.
+## Secretos
 
-## Riesgos conocidos
+- .env y .env.local están excluidos por Git; .env.example contiene nombres y valores ficticios.
+- FIREBASE_PRIVATE_KEY, FIREBASE_CLIENT_EMAIL y SUPABASE_SERVICE_ROLE_KEY son secretos de servidor. No deben usarse en frontend ni publicarse en issues/capturas/repositorios.
+- VITE_FIREBASE_* se incluye en el navegador y no es secreto. Las reglas y autorización del servidor protegen datos.
+- Rota claves de servicio compartidas accidentalmente.
 
-Las interacciones de solicitudes, chat y reportes de `DEMO_LOCAL` se guardan en el navegador y no se sincronizan entre dispositivos. La demo local sirve para evaluar pantallas y navegación, pero el recorrido cloud debe conectarse al backend antes de afirmar que está listo para uso real.
+## Evidencia y límites
+
+El repositorio incluye pruebas de autenticación, roles, propiedad, cargas, matches, estadísticas y Security Rules. La comprobación HTTP no prueba la carga real de archivos a Supabase, permisos entre dos cuentas en producción ni que las reglas locales coincidan con las desplegadas. Las rutas nuevas que devolvieron 404 requieren revisar la rama de deploy y publicar el código actual. No existe módulo veterinario ni validación oficial de una asociación; el dictamen es moderación interna de Woofly.

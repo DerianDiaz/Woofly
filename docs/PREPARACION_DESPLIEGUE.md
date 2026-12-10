@@ -1,75 +1,70 @@
-# Preparación para despliegue y defensa
+# Publicación y verificación de Woofly
 
-Estado revisado el 8 de diciembre de 2026. La meta es una presentación universitaria en una URL HTTPS, con cuentas reales de evaluación y acceso compartido solo con equipo/docente. El modo ficticio está desactivado en los archivos locales de entorno y en producción; sus fixtures no deben cargarse a cloud. Este documento separa lo implementado de los bloqueos de cloud.
+## URL y verificación observada
 
-## Bloqueadores funcionales
+- Web: https://woofly-rr7f.netlify.app/
+- API: https://woofly-rr7f.netlify.app/api/health
+- Comprobado el 10 de diciembre de 2026:
 
-- [x] Implementar endpoints cloud para solicitudes/matches, chat, reportes de cruza con confirmación doble, notificaciones y estadísticas agregadas.
-- [x] Conectar las pantallas cloud de explorar, matches/chat, cruzas y estadísticas. Matches y chat usan API; el chat consulta mensajes periódicamente.
-- [ ] Probar con dos cuentas el flujo completo: solicitar, aceptar, conversar, reportar una cruza, confirmar desde la otra cuenta y revisar notificaciones/estadísticas.
-- [ ] Crear cuentas separadas de evaluación `usuario` y `admin` en Firebase Authentication; no incluir contraseñas reales en GitHub ni reutilizar credenciales personales.
-- [ ] Preparar seed cloud de al menos 10–15 registros ficticios claramente identificados para la evaluación; no cargar los fixtures de 160 perros de la demo local.
+| Ruta | Resultado | Lectura |
+|---|---:|---|
+| / | 200 | La web responde |
+| /api/health | 200 | La función API responde |
+| /api/mascotas/mias (sin iniciar sesión) | 401 | La ruta protegida existe |
+| /api/admin/usuarios (sin iniciar sesión) | 401 | La ruta protegida existe |
+| /api/catalogos/razas | 500 | Error al consultar catálogo/configuración cloud |
+| /api/estadisticas/publicas | 404 | Ruta presente en develop, ausente en el deploy observado |
+| /api/matches, /api/reportes, /api/notificaciones, /api/estadisticas | 404 | Rutas presentes en develop, ausentes en el deploy observado |
 
-## Configuración externa pendiente
+- GitHub: al revisar, develop tiene el código más reciente y main está atrasada. No se confirmó en el panel de Netlify qué rama origina el deploy.
+- Configuración: netlify.toml, build npm run build, salida dist, función netlify/functions.
 
-- [ ] Confirmar que Firestore Rules estén desplegadas y cargar el catálogo de razas. Los índices locales se desplegaron al proyecto `woofly-2cdeb` el 8 de diciembre de 2026.
-- [ ] Tras crear el proyecto Firebase, ejecutar `npm run seed` para cargar el catálogo compartido de 32 razas y las reglas de negocio iniciales.
-- [ ] Configurar bucket privado en Supabase Storage y secretos en Netlify; nunca alojarlos en Git.
-- [ ] Configurar en Netlify las variables `VITE_FIREBASE_*`, `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_BUCKET`, `APP_ORIGIN`, `NODE_ENV=production` y `DEMO_LOCAL=false`.
-- [ ] Completar `APP_ORIGIN` con el dominio final publicado, desplegar y comprobar `https://<dominio>/api/health`.
-- [ ] Agregar la URL publicada y las cuentas de evaluación al README cuando existan.
-- [ ] Cada integrante debe configurar sus credenciales localmente; compartir `.env.example`, nunca `.env`, claves privadas ni tokens. La instancia de desarrollo actual ya está conectada a Firebase y Supabase.
+## Pendientes de entrega confirmados por el equipo
 
-## Preparar la cuenta admin
+- Invitar al docente al repositorio privado de GitHub y verificar que acepte la invitación. La invitación aún no se ha enviado.
+- Consultar en Firebase cuántos documentos/perfiles de perros existen en el entorno cloud. El equipo no conoce el total; compáralo con el mínimo de 10–15 registros que pide la rúbrica. Los fixtures de DEMO_LOCAL no cuentan.
+- Revisar que el README incluya acceso de evaluación una vez que el docente tenga permisos; no publicar contraseñas ni secretos.
 
-Crear primero el usuario con Firebase Authentication y completar su perfil. Luego, desde un entorno administrativo con credenciales del proyecto configuradas, ejecutar:
+La web está accesible, pero la API observada no incluye varias rutas del código actual. Si Netlify despliega main, integra develop por Pull Request y espera el nuevo deploy; después revisa la rama conectada y vuelve a consultar estas rutas. La respuesta 200 de health no basta para declarar publicada toda la aplicación.
 
-```bash
-npm run set-user-role -- <UID> admin
-```
+## Configurar otro entorno
 
-Para regresar una cuenta a usuario:
+1. Conecta el repo GitHub a Netlify.
+2. Usa npm run build y directorio dist. La versión de Node está definida en netlify.toml.
+3. Configura variables de .env.example; secretos de Firebase Admin y Supabase Storage solo en el proveedor.
+4. Define APP_ORIGIN al dominio publicado y DEMO_LOCAL=false.
+5. Despliega firestore.rules e índices con Firebase CLI autenticado en el proyecto correcto.
+6. Comprueba /api/health y prueba flujos con cuentas de evaluación separadas.
 
-```bash
-npm run set-user-role -- <UID> usuario
-```
+No subas .env ni credenciales de prueba. Comparte las cuentas por canal privado.
 
-El usuario debe volver a iniciar sesión para recibir el custom claim actualizado. El UID debe corresponder a un perfil activo existente.
+## Ejecución local
 
-## Comprobaciones de salida
+~~~powershell
+npm install
+Copy-Item .env.example .env
+npm run dev
+npm test
+npm run lint
+npm run build
+npm run test:rules
+~~~
 
-- [x] `npm run lint` (sin errores; advertencias registradas abajo)
-- [x] `npm test`
-- [ ] `npm run test:rules` con los emuladores instalados
-- [x] `npm run build`
-- [ ] Revisar registro/login y verificación de correo, propiedad de mascotas, subida privada y revisión admin de pedigrí.
-- [ ] Revisar el flujo completo con dos cuentas reales y verificar que solicitudes/chat se persistan y se compartan entre dispositivos.
-- [ ] Probar 401 sin token, 403 para usuario en rutas admin, 404 por recurso ajeno y 400 por campos no permitidos.
-- [ ] Inspeccionar Deploy Preview: fallback SPA, `/api/*`, CORS, cabeceras TLS y carga desde móvil.
-- [ ] Ensayar una regla de negocio mostrando documento, servicio, prueba y resultado en vivo para la defensa.
+test:rules usa Firebase Emulator Suite y requiere Java. Configura el proyecto/emulador antes de npm run seed o comandos Firebase.
 
-## Revision local del agente (8 de diciembre de 2026)
+## Flujo del equipo
 
-- `npm test`: 31 pruebas unitarias y de API aprobadas; incluye permisos de estadisticas y privacidad del contacto de matches.
-- `npm run lint`: termina sin errores; reporta 131 advertencias de ESLint.
-- `npm run build`: aprobado; Vite reporta un bundle JavaScript mayor a 500 kB.
-- `npm ci`: no se pudo validar la instalacion limpia porque Windows bloqueo `esbuild.exe` con `EPERM`; `npm install --prefer-offline` restauro las dependencias.
-- `npm run test:rules`: suite agregada, pendiente de ejecucion porque Firebase Emulator Suite requiere Java y `java` no esta disponible en este equipo.
-- Firebase compartido: se confirmaron 32 razas activas y `configuracion/reglas`. El release de Firestore publicado el 5 de diciembre de 2026 contiene solo denegacion global y no coincide con `firestore.rules` local. No se desplegaron cambios de reglas.
-- Netlify: no hay configuracion local del sitio; aun no se ha desplegado.
-- Punto funcional 5: reportes de cruza, confirmación doble, consulta/lectura de notificaciones y contadores agregados están conectados localmente. El índice para listar reportes se desplegó a `woofly-2cdeb` el 8 de diciembre de 2026. Validar el flujo con dos cuentas. Camada, valoraciones y resolución administrativa de disputas siguen pendientes.
-- Solicitudes/matches y chat cloud: ya tienen endpoints API y pantallas conectadas. Los índices definidos en `firestore.indexes.json` se desplegaron en `woofly-2cdeb` el 7 de diciembre de 2026; se confirmó que el índice de `participantes_duenos` y `actualizado_en` aparece en el proyecto. Falta recorrer el flujo con dos cuentas. El chat consulta periódicamente y no usa listeners en tiempo real; la expiración automática a 14 días sigue pendiente.
+Integren en develop. Revisen cambios y pásenlos a main mediante Pull Request. Confirma en Site settings qué rama está conectada a producción; no se confirmó durante esta revisión. No incluyas credenciales en PR.
 
-## Criterio de “listo para publicar”
+## Guion de aceptación
 
-No publicar como versión funcional hasta completar los bloqueadores funcionales, configurar los servicios cloud y ejecutar las comprobaciones. El build local por sí solo únicamente demuestra que Vite puede compilar el frontend.
+Con dos cuentas de evaluación, muestra:
 
-## Alcance de la presentación privada
+1. Registro/inicio de sesión y protección por rol.
+2. Alta de mascota, carga privada de foto/pedigrí y aprobación administrativa.
+3. Perfil aprobado en Explorar y solicitud a otro usuario.
+4. Aceptación y chat limitado a participantes.
+5. Reporte de cruza, confirmación o disputa de la contraparte, notificación y estadísticas.
+6. Denegación ante datos administrativos o recursos ajenos.
 
-La URL deberá compartirse solo con el equipo y el docente; las pantallas protegidas requieren Firebase Authentication. Netlify ofrece una URL HTTPS accesible por enlace, por lo que no debe presentarse como una aplicación de acceso público irrestricto: usar cuentas de evaluación controladas y no cargar datos personales reales. El proyecto no debe usar `DEMO_LOCAL` durante la presentación.
-
-## Punto 6: estado de calidad
-
-- Pruebas unitarias y de API locales: 31 aprobadas; incluyen roles, IDOR, contacto de matches, estadisticas y validacion de cargas.
-- Las reglas de Firestore tienen pruebas preparadas, pero su emulador no pudo arrancar porque Java no esta instalado.
-- El codigo usa breakpoints responsivos; falta una comprobacion visual real en movil y el recorrido cloud con dos cuentas.
+El PDF de muestra es ficticio; Woofly no certifica oficialmente raza ni parentesco.
