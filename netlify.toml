@@ -15,6 +15,18 @@
   status = 200
 
 [[redirects]]
+  from   = "/.env"
+  to     = "/index.html"
+  status = 404
+  force  = true
+
+[[redirects]]
+  from   = "/.git/*"
+  to     = "/index.html"
+  status = 404
+  force  = true
+
+[[redirects]]
   from   = "/*"
   to     = "/index.html"
   status = 200
