@@ -63,6 +63,23 @@ Colecciones actuales: usuarios y su subcolección notificaciones; mascotas y sub
 
 Escrituras de negocio por backend. Índices en firestore.indexes.json; reglas de acceso en firestore.rules.
 
+### Diagrama de colecciones y relaciones
+
+```mermaid
+erDiagram
+    USUARIOS ||--o{ MASCOTAS : posee
+    USUARIOS ||--o{ MATCHES : participa
+    USUARIOS ||--o{ NOTIFICACIONES : recibe
+    USUARIOS ||--o{ AUDITORIA : ejecuta
+    MASCOTAS }o--|| CATALOGO_RAZAS : referencia
+    MASCOTAS ||--o| REGISTROS_PEDIGRI : reserva
+    MASCOTAS ||--o{ MATCHES : participa
+    MATCHES ||--o{ MENSAJES : contiene
+    MATCHES ||--o| REPORTES_CRUZAS : registra
+```
+
+`NOTIFICACIONES` y `MENSAJES` son subcolecciones de `usuarios` y `matches`, respectivamente. `ESTADISTICAS`, `ESTADISTICAS_CIUDAD` y `CONFIGURACION/REGLAS` son documentos de agregación/configuración sin relación directa representada en el diagrama. Firestore no aplica claves foráneas: los servicios validan propiedad, participantes y referencias.
+
 ## Pantallas
 
 /, /registro, /login, /panel, /mascotas, /mascotas/nueva, /mascotas/:id, /mascotas/:id/editar, /explorar, /matches, /matches/:id, /cruzas, /perfil, /estadisticas, /admin/verificaciones, /admin/usuarios.

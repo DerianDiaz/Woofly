@@ -1,64 +1,87 @@
-# Reglas de negocio implementadas — Woofly
+# Reglas de negocio de Woofly
 
-Este catálogo describe comportamiento presente en server/ y su API; no es una lista de trabajo futuro. Se omiten RN-27 y RN-30 porque no tienen función vigente asociada. Los demás IDs se conservan porque el código y las pruebas los referencian.
+Este documento presenta la lógica de la aplicación en **seis reglas integrales**. Los seis integrantes deben conocer las seis reglas; no hay sorteo ni reparto por persona. Cada regla reúne varias condiciones implementadas por la API, servicios, Firestore Rules y pruebas.
+
+Los comentarios y códigos de error del backend conservan identificadores internos anteriores (`RN-07`, `RN-18`, etc.). Se mantienen para no cambiar el contrato de la API ni las pruebas; la sección de trazabilidad los relaciona con estas seis reglas actuales. Si el código devuelve un identificador interno, explíquenlo como condición de la regla integral correspondiente.
 
 ## Alcance
 
-Woofly permite registrar perros, presentar documentos de pedigrí para revisión administrativa y gestionar solicitudes de cruza compatibles. La revisión interna no constituye validación oficial de una asociación ni certificación veterinaria. Los únicos roles son usuario y admin.
+Woofly permite a dueños registrar perros, presentar documentación de pedigrí para revisión interna, descubrir perfiles elegibles y gestionar solicitudes, conversaciones y reportes de cruza. Los roles son `usuario` y `admin`. La revisión de pedigrí es moderación interna: no certifica oficialmente raza, identidad, parentesco ni salud veterinaria.
 
-## Cuentas, identidad y acceso
+## RN-01. Identidad, roles y privacidad
 
-| ID | Regla implementada | Código principal |
+Firebase Authentication valida el inicio de sesión por correo y contraseña. El sistema no exige verificar el correo y mantiene la sesión aislada por pestaña. El registro público siempre crea un perfil `usuario`; el campo descriptivo `perfil_criador` no concede permisos. El backend establece el rol y sus Custom Claims. El cliente no puede asignar su propio rol ni cambiar el estado de la cuenta. Las cuentas suspendidas no acceden a rutas protegidas.
+
+Los perfiles públicos omiten correo y teléfono. El contacto solo aparece dentro del contexto autorizado de un match confirmado. La API obtiene el UID del token verificado, nunca del UID enviado libremente en el formulario.
+
+**Código:** `src/lib/firebase.js`, `src/hooks/useAuth.jsx`, `src/pages/LoginPage.jsx`, `src/pages/RegistroPage.jsx`, `src/lib/api.js`, `server/middleware/auth.js`, `server/middleware/roles.js`, `server/services/usuariosService.js`.
+
+**Prueba relacionada:** `tests/api/usuarios.auth.test.js`.
+
+## RN-02. Propiedad, estado y elegibilidad de mascotas
+
+Cada mascota pertenece a una cuenta. El backend comprueba propietario y permisos en cada lectura o cambio privado; cambiar el ID de otra mascota no concede acceso. La ficha valida nombre, raza del catálogo, sexo y fecha de nacimiento. Se permiten hasta 10 mascotas activas por usuario; para activar disponibilidad se exige al menos una foto. El archivado es lógico y se bloquea si hay una solicitud pendiente o un match confirmado.
+
+Una mascota disponible debe cumplir la edad reproductiva (mínimo 18 meses; máximo configurable de 96 meses para hembras y 120 para machos), salud mínima (antirrábica vigente menos de 12 meses, desparasitación y revisión veterinaria reciente), pedigrí verificado y dueño activo. Explorar excluye las mascotas propias. Las cargas limitan cantidad, tamaño, tipo y firma del archivo; esos límites están en el servicio y en la capa de almacenamiento.
+
+**Código:** `server/schemas/mascotasSchema.js`, `server/services/mascotasService.js` (`validarEdadReproductiva`, `validarSaludMinima`, `cambiarDisponibilidad`, `archivarMascota`), `server/services/explorarService.js`, `server/lib/supabaseStorage.js`.
+
+**Pruebas relacionadas:** `tests/api/mascotas.test.js`, `tests/api/admin.test.js`.
+
+## RN-03. Integridad y revisión administrativa del pedigrí
+
+Al subir un certificado válido, el expediente queda `pendiente`; cargarlo no equivale a aprobarlo. Solo `admin` puede aprobar o rechazar. Un rechazo requiere un motivo de al menos 10 caracteres. El número de registro se normaliza y se reserva con una transacción para evitar duplicados incluso si dos solicitudes llegan a la vez. Si cambian identidad, salud o pedigrí de una mascota verificada, se reinicia la revisión y deja de ser elegible hasta un nuevo dictamen.
+
+Los certificados admitidos son PDF o JPG/JPEG de hasta 10 MB; se comprueba su contenido además de la extensión o MIME declarado. Las fotos se almacenan en el bucket privado de Supabase, con URLs firmadas temporales tras comprobar autorización. Los dictámenes y cambios administrativos quedan en la bitácora del servidor (RN-06).
+
+**Código:** `server/services/mascotasService.js` (`registrarPedigri`, `normalizarNumeroPedigri`), `server/services/adminService.js` (`dictaminarPedigri`), `server/routes/admin.js`, `server/lib/supabaseStorage.js`, `server/lib/auditoria.js`.
+
+**Pruebas relacionadas:** `tests/api/mascotas.test.js`, `tests/api/admin.test.js`.
+
+## RN-04. Compatibilidad, solicitudes y estado del match
+
+Una solicitud exige raza compatible (misma raza), sexos opuestos, mascotas disponibles con pedigrí verificado, cuentas activas y dueños distintos. Se bloquea si los registros muestran padres compartidos o parentesco directo; también se respeta el periodo de descanso de 12 meses de la hembra tras una cruza confirmada.
+
+El par de mascotas usa un identificador determinístico; no se crean solicitudes activas duplicadas. Tras un rechazo se espera 30 días antes de volver a solicitar. Se aplican límites configurables de solicitudes diarias y pendientes por mascota. La solicitud vence a los 14 días; el sistema la marca `expirado` cuando alguien intenta aceptarla tarde, sin tarea programada. Solo el receptor acepta o rechaza una solicitud pendiente; el emisor puede cancelarla. Un participante puede cancelar un match confirmado indicando motivo. Las transiciones no permitidas se rechazan.
+
+**Código:** `server/services/matchesService.js` (`validarCompatibilidad`, `validarLinaje`, `verificarDescansoHembra`, `crearSolicitudMatch`, `aceptarSolicitudMatch`, `rechazarSolicitudMatch`, `cancelarMatch`).
+
+**Pruebas relacionadas:** `tests/api/matches.test.js`, `tests/api/matches.workflow.test.js`.
+
+## RN-05. Conversación, reporte y confirmación de la cruza
+
+Solo los participantes leen o escriben en el chat de un match confirmado o con cruza realizada. Los mensajes admiten de 1 a 1000 caracteres y no se editan. Un participante puede reportar una cruza de un match confirmado con fecha no futura; la contraparte confirma o disputa. Con dos confirmaciones el match pasa a `cruza_realizada`. Cada participante puede valorar una sola vez a la contraparte en un reporte confirmado, con puntuación de 1 a 5. Los participantes autorizados pueden obtener la ficha técnica PDF del match.
+
+Las notificaciones se guardan en la subcolección del destinatario; solo él puede consultarlas o marcarlas como leídas. Una disputa queda registrada, pero no existe resolución administrativa de disputas.
+
+**Código:** `server/services/matchesService.js` (`assertParticipante`, `assertChatAbierto`, `listarMensajesMatch`, `enviarMensajeMatch`), `server/services/reportesService.js` (`crearReporteCruza`, `responderReporteCruza`, `valorarReporteCruza`), `server/services/notificacionesService.js`, `server/lib/notificaciones.js`, `server/lib/pdf.js`, `server/routes/matches.js`.
+
+**Pruebas relacionadas:** `tests/api/matches.workflow.test.js`, `tests/api/matches.test.js`.
+
+## RN-06. Administración, auditoría y estadísticas
+
+Solo `admin` accede al detalle administrativo de usuarios, verificaciones, auditoría y estadísticas protegidas. Un admin no puede suspenderse a sí mismo ni suspender al último administrador activo. El servidor registra dictámenes y cambios de estado en una bitácora de auditoría. La API puede publicar resúmenes agregados; el detalle por ciudad, raza o periodo requiere rol admin y no expone datos de contacto.
+
+**Código:** `server/routes/admin.js`, `server/middleware/roles.js`, `server/services/adminService.js` (`actualizarEstadoUsuarioAdmin`), `server/lib/auditoria.js`, `server/routes/estadisticas.js`, `server/services/estadisticasService.js`, `firestore.rules`.
+
+**Pruebas relacionadas:** `tests/api/admin.test.js`, `tests/api/estadisticas.test.js`, `tests/rules/firestore.rules.test.js`.
+
+## Trazabilidad con identificadores internos del backend
+
+Los identificadores siguientes pueden aparecer en comentarios, pruebas y respuestas de error. Son subcondiciones de la regla integral y se conservan por compatibilidad.
+
+| Regla integral | Referencias internas anteriores | Áreas principales |
 |---|---|---|
-| RN-01 | Firebase Authentication administra cuentas por correo y contraseña con persistencia por pestaña. No se exige verificar el correo; cualquier cuenta con token válido y perfil activo puede operar. | src/lib/firebase.js, src/pages/RegistroPage.jsx, server/middleware/auth.js |
-| RN-02 | El registro público crea cuentas usuario. perfil_criador es descriptivo y no otorga permisos. | server/services/usuariosService.js |
-| RN-03 | Solo existen roles usuario y admin. El servidor establece Custom Claims y usuarios/{uid}.rol; el cliente no cambia rol ni estado. | usuariosService.js, scripts/set-user-role.js |
-| RN-04 | Una cuenta suspendida no usa rutas protegidas; sus mascotas dejan de ser elegibles y sus solicitudes pendientes se cancelan al suspenderla. | auth.js, adminService.js |
-| RN-05 | El perfil guarda ciudad y geohash; al actualizar ubicación se recalcula. | server/lib/geo.js, usuariosService.js |
-| RN-06 | El perfil público no devuelve correo ni teléfono. Los datos de contacto se muestran solo en el contexto autorizado de un match confirmado. | usuariosService.js, matchesService.js |
+| RN-01 | RN-01 a RN-06 | Auth, roles, cuentas activas, perfil, geohash y privacidad |
+| RN-02 | RN-07 a RN-12 y RN-17 | Propiedad, ficha, archivos, edad/salud, archivado y elegibilidad |
+| RN-03 | RN-13 a RN-16 | Carga, revisión, reinicio y unicidad del pedigrí |
+| RN-04 | RN-18 a RN-24 | Compatibilidad, duplicados, límites, expiración, estados y parentesco |
+| RN-05 | RN-25, RN-26, RN-28, RN-29 y RN-34 | Chat, reportes, valoraciones, PDF y notificaciones |
+| RN-06 | RN-31 a RN-33 | Auditoría, protección de admins y estadísticas |
 
-## Mascotas, documentos y salud
+El identificador interno RN-33 también se usó en código para marcar el reinicio de revisión al editar datos sensibles; esa validación se explica dentro de RN-03. RN-27 y RN-30 no aparecen como reglas independientes porque no tienen comportamiento vigente asociado.
 
-| ID | Regla implementada | Código principal |
-|---|---|---|
-| RN-07 | Cada mascota tiene dueño. Un usuario no edita, archiva ni consulta datos privados de una mascota ajena; el recurso ajeno se trata como no encontrado. | server/services/mascotasService.js |
-| RN-08 | La ficha valida nombre, raza del catálogo, sexo y fecha de nacimiento. Para activar disponibilidad debe tener al menos una foto. | server/schemas/mascotasSchema.js, mascotasService.js |
-| RN-09 | Máximo 10 mascotas activas por cuenta, 6 fotos por mascota (JPG/PNG/WebP, hasta 5 MB cada una) y certificado PDF/JPG hasta 10 MB. Se comprueba tipo y firma. | mascotasService.js, Supabase Storage |
-| RN-10 | Para activar disponibilidad: mínimo 18 meses; máximo 96 meses en hembras y 120 en machos, configurable en configuracion/reglas. | validarEdadReproductiva() |
-| RN-11 | Para activar disponibilidad se requiere vacuna antirrábica vigente menos de 12 meses, desparasitación y revisión veterinaria de menos de 12 meses. | validarSaludMinima() |
-| RN-12 | El archivado es lógico. No se archiva una mascota con solicitud pendiente o match confirmado; no se borran físicamente documentos de negocio. | archivarMascota() |
-| RN-13 | El certificado debe ser PDF o JPG/JPEG y al registrarse el pedigrí queda pendiente de revisión. | registrarPedigri() |
-| RN-14 | Solo admin aprueba o rechaza pedigrí. El rechazo exige motivo de al menos 10 caracteres. | server/services/adminService.js |
-| RN-15 | Cambiar identidad, pedigrí o salud de una mascota verificada reinicia su revisión y la deja fuera de perfiles elegibles. | editarMascota() |
-| RN-16 | El número de pedigrí es único; se normaliza y reserva mediante transacción. | registros_pedigri/{numeroNormalizado} |
-| RN-17 | Explorar muestra mascotas activas, disponibles, con pedigrí verificado, dueño activo y distintas de las del usuario. | server/services/explorarService.js, mascotasService.js |
-
-## Solicitudes, matches y chat
-
-| ID | Regla implementada | Código principal |
-|---|---|---|
-| RN-18 | Solicitud requiere raza igual, sexos opuestos, disponibilidad, pedigrí verificado, cuentas activas y dueños distintos. | server/services/matchesService.js |
-| RN-19 | La combinación macho-hembra tiene ID determinístico. No se duplican solicitudes activas; tras rechazo, se bloquea otro intento por 30 días. | crearSolicitudMatch() |
-| RN-20 | Se aplican límites configurables de solicitudes diarias por usuario y solicitudes pendientes por mascota. | crearSolicitudMatch(), configuracion/reglas |
-| RN-21 | La solicitud vence a los 14 días. Si se intenta aceptar vencida, pasa a expirado y se notifica al emisor. Se procesa en ese intento; no hay tarea programada. | aceptarSolicitudMatch() |
-| RN-22 | Solo el receptor acepta/rechaza solicitud pendiente; el emisor puede cancelarla. Un match confirmado puede cancelarse por participante con motivo. Transiciones inválidas generan conflicto. | matchesService.js |
-| RN-23 | Se bloquea una cruza cuando los pedigríes registrados comparten padres o indican parentesco directo. | matchesService.js |
-| RN-24 | Una cruza confirmada de la hembra en los últimos 12 meses bloquea nuevas solicitudes para ella. | verificarDescansoHembra() |
-| RN-25 | Solo participantes leen mensajes de un match confirmado o con cruza realizada. Mensajes de 1–1000 caracteres; no existe operación para editarlos. | matchesService.js, firestore.rules |
-
-## Reportes, administración y estadísticas
-
-| ID | Regla implementada | Código principal |
-|---|---|---|
-| RN-26 | Un participante reporta cruza de un match confirmado con fecha no futura. La contraparte confirma o disputa; con ambas confirmaciones el match pasa a cruza_realizada. | server/services/reportesService.js |
-| RN-28 | Cada participante puede valorar una vez a la contraparte en reporte confirmado. Puntuación de 1–5; se actualizan promedio y total de reputación. | valorarReporteCruza() |
-| RN-29 | Participantes autorizados generan ficha técnica PDF de un match. | server/lib/pdf.js, routes/matches.js |
-| RN-31 | Los dictámenes de pedigrí y cambios de estado de cuenta implementados se registran en bitácora escrita por servidor. | server/lib/auditoria.js, adminService.js |
-| RN-32 | Un admin no puede suspenderse a sí mismo ni suspender al último admin activo. | actualizarEstadoUsuarioAdmin() |
-| RN-33 | La API publica resumen agregado; el detalle por ciudad, raza y periodo requiere admin y no muestra contacto personal. | server/services/estadisticasService.js, firestore.rules |
-| RN-34 | Las notificaciones se guardan para el destinatario; solo él puede consultarlas o marcarlas leídas. Se generan para eventos de solicitudes, mensajes, reportes y dictámenes de pedigrí contemplados por la API. | Servicios de matches, reportes, admin y notificaciones |
-
-## Estados vigentes
+## Estados relevantes
 
 ~~~mermaid
 stateDiagram-v2
@@ -66,31 +89,19 @@ stateDiagram-v2
     like_enviado --> match_confirmado: receptor acepta
     like_enviado --> rechazado: receptor rechaza
     like_enviado --> cancelado: emisor cancela
-    like_enviado --> expirado: vencida al intentar aceptar
-    match_confirmado --> cruza_realizada: ambos confirman reporte
-    match_confirmado --> cancelado: participante cancela con motivo
+    like_enviado --> expirado: aceptar después de 14 días
+    match_confirmado --> cruza_realizada: ambas personas confirman
+    match_confirmado --> cancelado: participante indica motivo
 ~~~
 
-Una disputa es un estado del reporte, no del match; queda registrada como disputada y no hay pantalla ni endpoint para que un admin la resuelva. No se implementa registro de camadas.
+Un reporte puede pasar de `pendiente_confirmacion` a `confirmada` o `disputada`. No hay endpoint de administración que resuelva una disputa. La revisión de pedigrí puede estar `sin_documento`, `pendiente`, `verificado` o `rechazado`.
 
-~~~mermaid
-stateDiagram-v2
-    [*] --> pendiente_confirmacion
-    pendiente_confirmacion --> confirmada: ambos confirman
-    pendiente_confirmacion --> disputada: contraparte disputa
-~~~
+## Guía para demostrar una regla
 
-Pedigrí: sin_documento, pendiente, verificado o rechazado. Cambiar datos protegidos o subir certificado nuevo devuelve el expediente a pendiente. Archivar mascota establece eliminado=true.
+1. Leer en voz alta la condición principal de RN-01 a RN-06.
+2. Abrir el archivo de ruta y el servicio indicado en la regla.
+3. Mostrar dónde se valida token, rol, UID, propiedad, participantes o estado.
+4. Explicar qué cambia en Firestore si la operación pasa y qué respuesta se da si falla.
+5. Relacionar la implementación con la prueba indicada. En demo, usar datos cloud y acciones seguras.
 
-## Trazabilidad de pruebas
-
-| Área | Pruebas disponibles |
-|---|---|
-| Cuentas, roles y privacidad | tests/api/usuarios.auth.test.js |
-| Mascotas, archivos y pedigrí | tests/api/mascotas.test.js, tests/api/admin.test.js |
-| Solicitudes, transiciones, chat y avisos | tests/api/matches.test.js, tests/api/matches.workflow.test.js |
-| Reportes y valoraciones | tests/api/matches.workflow.test.js |
-| Estadísticas | tests/api/estadisticas.test.js |
-| Security Rules | tests/rules/firestore.rules.test.js |
-
-Las pruebas automatizadas no sustituyen la revisión visual ni la prueba manual en producción con cuentas de evaluación.
+El catálogo vigente tiene seis reglas para que todo el equipo estudie la misma lógica; las referencias internas preservan la correspondencia con el código existente.
