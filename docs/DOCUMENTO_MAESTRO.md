@@ -6,7 +6,7 @@ Woofly es una aplicación web académica para que dueños registren perros, pres
 
 Roles actuales: usuario y admin. No hay rol veterinario, registro de camadas ni función para resolver disputas desde administración. La demo local existe para desarrollo de interfaz; el sitio publicado está en https://woofly-rr7f.netlify.app/.
 
-Estado del despliegue al 10 de diciembre de 2026: la web y /api/health responden 200; las operaciones que consultan Firestore devuelven 502 porque Netlify no carga las credenciales predeterminadas de Firebase Admin. Firestore contiene 13 documentos en mascotas, 7 no archivados. Véase docs/PREPARACION_DESPLIEGUE.md para la evidencia de publicación.
+La comprobación inicial del 10 de diciembre de 2026 registró errores 502 en operaciones Firestore. Después de configurar variables del servidor en Netlify, el equipo reportó que sus pruebas manuales de la aplicación publicada funcionaron. La observación inicial es histórica y se conserva en docs/PREPARACION_DESPLIEGUE.md; este repositorio no incluye un informe HTTP independiente posterior. El último conteo conocido de mascotas (13 documentos, 7 no archivados) es una captura histórica, no un total actual.
 
 ## Requisitos y decisión técnica
 
@@ -117,7 +117,7 @@ Los valores son ficticios; no son credenciales ni datos que deban cargarse.
 3. **Explorar, solicitud y chat:** la API consulta mascotas elegibles, crea la solicitud en transacción y permite respuesta del receptor; participantes confirmados conversan.
 4. **Reporte y métricas:** un participante reporta la cruza; la contraparte confirma o disputa; la confirmación doble actualiza el match, contadores y notificaciones.
 
-La web y /api/health responden HTTP 200, pero las operaciones que consultan Firestore devuelven 502 porque Netlify no carga las credenciales predeterminadas de Firebase Admin. Main y develop están sincronizadas en el commit 58077ce. La presentación debe usar cuentas de evaluación para demostrar flujos autenticados después de configurar Firebase Admin en producción.
+La observación inicial de errores 502 en operaciones Firestore está documentada como antecedente en docs/PREPARACION_DESPLIEGUE.md. El equipo reportó pruebas manuales satisfactorias después de configurar el entorno de Netlify. Para la presentación, usen cuentas de evaluación y vuelvan a comprobar los flujos publicados antes de mostrar resultados.
 
 ## Pantallas
 

@@ -24,7 +24,7 @@ Reglas e índices en Git no demuestran que coincidan con el proyecto Firebase pu
 - Supabase Storage usa bucket privado.
 - El backend valida tamaño, MIME y firma del archivo; devuelve URLs firmadas temporales después de comprobar permisos.
 - Express configura Helmet, CORS por APP_ORIGIN, límite JSON y rate limit en /api.
-- netlify.toml configura función API, fallback SPA y cabeceras. Web y /api/health respondieron HTTP 200 el 10 de diciembre de 2026; las rutas que consultan Firestore respondieron 502 con `Could not load the default credentials`. Las credenciales de Firebase Admin aún deben configurarse en el entorno Netlify para operar Firestore en producción.
+- netlify.toml configura función API, fallback SPA y cabeceras. La comprobación inicial del 10 de diciembre de 2026 encontró HTTP 502 en operaciones Firestore por credenciales predeterminadas ausentes. El equipo reportó que, después de configurar variables de Netlify, probó los flujos cloud y funcionaron. El antecedente inicial no demuestra el estado actual; repite operaciones autenticadas antes de la evaluación.
 
 ## Secretos
 
@@ -35,4 +35,4 @@ Reglas e índices en Git no demuestran que coincidan con el proyecto Firebase pu
 
 ## Evidencia y límites
 
-El repositorio incluye pruebas de autenticación, roles, propiedad, cargas, matches, estadísticas y Security Rules. La comprobación HTTP no prueba la carga real de archivos a Supabase, permisos entre dos cuentas en producción ni que las reglas locales coincidan con las desplegadas. Las operaciones Firestore de producción requieren configurar credenciales Firebase Admin en Netlify. No existe módulo veterinario ni validación oficial de una asociación; el dictamen es moderación interna de Woofly.
+El repositorio incluye pruebas de autenticación, roles, propiedad, cargas, matches, estadísticas y Security Rules. El equipo reportó pruebas manuales cloud satisfactorias; este documento no incluye evidencia independiente de que las reglas locales coincidan con las desplegadas. Antes de la evaluación, comprueba con dos cuentas la propiedad/participación y vuelve a probar archivos privados. No existe módulo veterinario ni validación oficial de una asociación; el dictamen es moderación interna de Woofly.
