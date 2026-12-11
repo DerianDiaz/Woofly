@@ -38,7 +38,7 @@ Hay más de cuatro colecciones relacionadas: usuarios, mascotas, matches, report
 | Revisar pedigrí y administrar cuentas | No | No | Sí |
 | Estadísticas internas y auditoría | No | No | Sí |
 
-El servidor asigna roles. perfil_criador no otorga permisos. Las reglas completas están en REGLAS_NEGOCIO.md.
+El servidor asigna roles. perfil_criador no otorga permisos. Las seis reglas centrales seleccionadas para defensa están en REGLAS_NEGOCIO.md; el código también aplica validaciones complementarias en sus servicios.
 
 ## Modelo de datos
 

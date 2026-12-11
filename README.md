@@ -65,7 +65,7 @@ docs/                   Especificación y documentación del proyecto
 ## Documentación
 
 - [Especificación vigente](docs/DOCUMENTO_MAESTRO.md)
-- [Reglas de negocio implementadas](REGLAS_NEGOCIO.md)
+- [Seis reglas centrales para defensa](REGLAS_NEGOCIO.md)
 - [Controles de seguridad](SEGURIDAD_NUBE.md)
 - [Estado de publicación](docs/PREPARACION_DESPLIEGUE.md)
 - [Guía de defensa y estudio del equipo](docs/GUIA_DEFENSA_TECNICA_WOOFLY.docx)
