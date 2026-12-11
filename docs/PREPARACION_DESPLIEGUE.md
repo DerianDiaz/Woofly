@@ -1,10 +1,10 @@
 # Publicación y verificación de Woofly
 
-## URL y verificación observada
+## URL y comprobaciones
 
 - Web: https://woofly-rr7f.netlify.app/
 - API: https://woofly-rr7f.netlify.app/api/health
-- Comprobado el 10 de diciembre de 2026:
+- Comprobación inicial del 10 de diciembre de 2026, antes del último ajuste de variables de Netlify:
 
 | Ruta | Resultado | Lectura |
 |---|---:|---|
@@ -16,16 +16,17 @@
 | /api/estadisticas/publicas | 502 | La función no carga credenciales predeterminadas de Firebase Admin |
 | /api/matches, /api/reportes, /api/notificaciones, /api/estadisticas | 502 | Rutas desplegadas; la función falla al acceder a Firebase Admin |
 
-- GitHub: `main` y `develop` quedaron en el commit `58077ce` el 10 de diciembre de 2026. No se confirmó en el panel de Netlify qué rama origina el deploy.
+- Estado posterior: el equipo reportó que configuró las variables de Netlify y probó los flujos publicados, que funcionaron. No se registró aquí una nueva tabla de códigos HTTP; por eso los 502 siguientes son antecedentes, no diagnóstico actual.
+- GitHub: `main` y `develop` se sincronizaron en el commit `58077ce` antes de los últimos cambios de documentación. Confirma en el panel de Netlify que `main` sea la rama de producción.
 - Configuración: netlify.toml, build npm run build, salida dist, función netlify/functions.
 
 ## Estado de acceso y datos
 
-- La colección `mascotas` contiene 13 documentos; 7 no están archivados, según consulta agregada del 10 de diciembre de 2026.
+- Último conteo registrado: 13 documentos en `mascotas`, 7 no archivados, según consulta del 10 de diciembre de 2026. Es un dato histórico; vuelve a consultar Firestore para informar el total de evaluación.
 - El docente todavía no ha sido invitado al repositorio privado de GitHub.
 - Las credenciales de evaluación no están almacenadas en el repositorio; se comparten de forma privada.
 
-La inspección del cuerpo de error de Netlify identificó `Could not load the default credentials`. Firebase Admin está configurado localmente, pero Netlify no está recibiendo las credenciales de cuenta de servicio (`FIREBASE_CLIENT_EMAIL` y `FIREBASE_PRIVATE_KEY`). El proyecto y la clave privada deben configurarse como variables de entorno de la función; nunca se publican en GitHub. Tras guardar las variables, vuelve a desplegar y verifica que las rutas de Firestore respondan sin 502.
+La inspección inicial de Netlify identificó `Could not load the default credentials`; después el equipo configuró variables de entorno y reportó que las pruebas manuales funcionaron. No publiques valores de `FIREBASE_CLIENT_EMAIL` ni `FIREBASE_PRIVATE_KEY`. Antes de la evaluación, repite una operación autenticada de Firestore y una carga/lectura autorizada en Supabase; guarda evidencia sin mostrar secretos.
 
 ## Configurar otro entorno
 

@@ -8,7 +8,7 @@ Woofly es una aplicación web académica para registrar perros, presentar docume
 - API: [estado del servicio](https://woofly-rr7f.netlify.app/api/health)
 - Despliegue: Netlify, con frontend estático y API Express en Netlify Functions.
 
-Al 10 de diciembre de 2026, el sitio y `/api/health` responden correctamente. Las rutas que consultan Firestore devuelven `502` porque la función publicada no puede cargar las credenciales de Firebase Admin. Por lo tanto, las funciones descritas abajo están implementadas en el código de `main`, pero su operación cloud en producción está afectada por la configuración del servicio.
+La primera comprobación del 10 de diciembre de 2026 detectó errores `502` en las rutas de Firestore. Después de configurar las variables del servidor en Netlify, el equipo reportó que probó los flujos de la aplicación publicada y que funcionaron. El resultado anterior se conserva como antecedente en `docs/PREPARACION_DESPLIEGUE.md`; no representa el estado posterior al cambio. La validación más reciente fue realizada manualmente por el equipo y no se registró aquí un informe HTTP independiente.
 
 ## Funcionalidad
 
