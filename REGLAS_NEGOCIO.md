@@ -6,6 +6,21 @@ Este catálogo describe comportamiento presente en server/ y su API; no es una l
 
 Woofly permite registrar perros, presentar documentos de pedigrí para revisión administrativa y gestionar solicitudes de cruza compatibles. La revisión interna no constituye validación oficial de una asociación ni certificación veterinaria. Los únicos roles son usuario y admin.
 
+## Reglas prioritarias para estudiar y defender
+
+Estas 18 reglas cubren identidad, elegibilidad, permisos, consistencia de datos y los flujos centrales que se pueden demostrar en la nube. Las demás RN de este documento también describen comportamiento implementado y se conservan para que la documentación siga trazable al código y a las pruebas.
+
+| Integrante | Reglas prioritarias | Tema para explicar |
+|---|---|---|
+| Jesús Eduardo Medel Padilla | RN-01, RN-03, RN-04 | Sesión, asignación de rol y suspensión |
+| Jesús Antonio Favela Parra | RN-06, RN-07, RN-08 | Privacidad, propiedad de recursos y validación de mascota |
+| Noel Eduardo Castro Bejarano | RN-10, RN-11, RN-14 | Edad, salud y dictamen de pedigrí |
+| Derian Ernesto Bojorquez Diaz | RN-16, RN-18, RN-21 | Reserva transaccional, compatibilidad y vencimiento de solicitudes |
+| Luis Said Gil Paez | RN-22, RN-23, RN-26 | Transiciones, prevención de parentesco y reportes |
+| José Fernando Ramos Mares | RN-31, RN-32, RN-33 | Auditoría, protección del último admin y estadísticas |
+
+El reparto completo y consecutivo para preparar cualquier selección aleatoria del docente está en `docs/GUIA_DEFENSA_TECNICA_WOOFLY.docx`. Las reglas prioritarias son el primer nivel de estudio; no sustituyen el catálogo íntegro de abajo.
+
 ## Cuentas, identidad y acceso
 
 | ID | Regla implementada | Código principal |

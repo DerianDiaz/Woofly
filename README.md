@@ -68,5 +68,7 @@ docs/                   Especificación y documentación del proyecto
 - [Reglas de negocio implementadas](REGLAS_NEGOCIO.md)
 - [Controles de seguridad](SEGURIDAD_NUBE.md)
 - [Estado de publicación](docs/PREPARACION_DESPLIEGUE.md)
+- [Guía de defensa y estudio del equipo](docs/GUIA_DEFENSA_TECNICA_WOOFLY.docx)
+- [Plantilla de cuentas y pruebas para Classroom](docs/PLANTILLA_PRUEBAS_CLASSROOM.docx) — completar la copia privada; no publicar contraseñas.
 
 El repositorio no contiene credenciales. La configuración local se mantiene en archivos `.env` ignorados por Git; los valores sensibles de producción se almacenan en los proveedores cloud.

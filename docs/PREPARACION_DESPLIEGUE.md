@@ -17,16 +17,20 @@
 | /api/matches, /api/reportes, /api/notificaciones, /api/estadisticas | 502 | Rutas desplegadas; la función falla al acceder a Firebase Admin |
 
 - Estado posterior: el equipo reportó que configuró las variables de Netlify y probó los flujos publicados, que funcionaron. No se registró aquí una nueva tabla de códigos HTTP; por eso los 502 siguientes son antecedentes, no diagnóstico actual.
-- GitHub: `main` y `develop` se sincronizaron en el commit `58077ce` antes de los últimos cambios de documentación. Confirma en el panel de Netlify que `main` sea la rama de producción.
+- Antecedente de ramas: `main` y `develop` llegaron a estar sincronizadas en `58077ce`; hubo cambios posteriores. El estado de ramas más reciente disponible en esta copia se detalla abajo.
 - Configuración: netlify.toml, build npm run build, salida dist, función netlify/functions.
 
-## Estado de acceso y datos
+## Estado reportado y alcance de esta revisión
 
-- Último conteo registrado: 13 documentos en `mascotas`, 7 no archivados, según consulta del 10 de diciembre de 2026. Es un dato histórico; vuelve a consultar Firestore para informar el total de evaluación.
-- El docente todavía no ha sido invitado al repositorio privado de GitHub.
-- Las credenciales de evaluación no están almacenadas en el repositorio; se comparten de forma privada.
+- El README registra una consulta de Firestore del 10 de diciembre de 2026: 13 documentos en `mascotas`, 7 no archivados. Es el último conteo anotado en la documentación, no una consulta en vivo hecha durante esta actualización.
+- Derian informó que invitó al docente al repositorio privado y que el docente aceptará la invitación después. Este estado proviene del equipo; no se consultó GitHub para verificar la invitación.
+- El equipo informó que configuró las variables de Netlify y que sus pruebas manuales cloud funcionaron. En esta actualización no se repitieron las pruebas autenticadas, la carga/lectura de Supabase ni una medición actual de HTTP.
+- La lista de ramas disponible localmente muestra `develop` en `5072caa` y `origin/main` en `3cdf193`. El intento de consultar los refs actuales de GitHub falló por resolución DNS, así que el estado remoto de `main` no pudo confirmarse. El arreglo de sesiones por pestaña está en `develop`; integra ese cambio mediante Pull Request y espera el deploy de producción antes de presentarlo como vigente.
+- La ficha de Google Classroom requiere cuentas de prueba y permisos esperados para cada perfil. No guardes contraseñas de producción ni secretos en este repositorio. Usa el archivo de plantilla para completarla fuera de GitHub.
+- La rúbrica pide 10–15 registros semilla realistas y 4 o más reportes/dashboards con datos cloud. El conteo histórico de mascotas no confirma por sí solo que esos reportes estén poblados; revisa el conjunto de prueba en Firebase antes de la evaluación.
+- El valor de `DEBUG` en el contexto Production de Netlify no se verificó ni modificó en esta actualización.
 
-La inspección inicial de Netlify identificó `Could not load the default credentials`; después el equipo configuró variables de entorno y reportó que las pruebas manuales funcionaron. No publiques valores de `FIREBASE_CLIENT_EMAIL` ni `FIREBASE_PRIVATE_KEY`. Antes de la evaluación, repite una operación autenticada de Firestore y una carga/lectura autorizada en Supabase; guarda evidencia sin mostrar secretos.
+La inspección inicial de Netlify identificó `Could not load the default credentials`; después el equipo configuró variables de entorno y reportó que las pruebas manuales funcionaron. El error inicial es antecedente, no el estado actual verificado. No publiques valores de `FIREBASE_CLIENT_EMAIL` ni `FIREBASE_PRIVATE_KEY`. Guarda evidencia de evaluación sin mostrar secretos.
 
 ## Configurar otro entorno
 
@@ -55,7 +59,7 @@ test:rules usa Firebase Emulator Suite y requiere Java. Configura el proyecto/em
 
 ## Flujo del equipo
 
-Integren en develop. Revisen cambios y pásenlos a main mediante Pull Request. Confirma en Site settings qué rama está conectada a producción; no se confirmó durante esta revisión. No incluyas credenciales en PR.
+Integren en `develop`; revisen cambios y pásenlos a `main` mediante Pull Request. La captura local de ramas indica que el último arreglo de sesiones por pestaña aún no estaba en la referencia local de `main`. No se pudo consultar GitHub en línea durante esta revisión. Confirma el merge y el deploy de producción antes de atribuir ese arreglo a la aplicación publicada. No incluyas credenciales en PR.
 
 ## Guion de aceptación
 
