@@ -5,7 +5,7 @@
 Woofly es una aplicación académica para registrar perros, revisar internamente documentos de pedigrí y gestionar solicitudes, matches, chat y reportes de cruza. Esta guía describe el código vigente, no una lista de tareas futuras.
 
 - Especificación: docs/DOCUMENTO_MAESTRO.md
-- Reglas implementadas: REGLAS_NEGOCIO.md
+- Seis reglas centrales para defensa: REGLAS_NEGOCIO.md
 - Seguridad: SEGURIDAD_NUBE.md
 - Sitio publicado: https://woofly-rr7f.netlify.app/
 

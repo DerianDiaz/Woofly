@@ -9,7 +9,7 @@ date_added: "2026-12-02"
 # Diseño de Datos Antes que Código — Woofly (Firebase Firestore)
 
 ## Proceso Obligatorio
-1. Lee `AGENTS.md` (diagrama Mermaid de colecciones) y las seis reglas integrales (`RN-01` a `RN-06`) de `REGLAS_NEGOCIO.md`. Los códigos RN anteriores que sigan en comentarios y errores del backend se interpretan mediante la tabla de trazabilidad del mismo documento.
+1. Lee `AGENTS.md` (diagrama Mermaid de colecciones) y las seis reglas centrales de defensa (`RN-01` a `RN-06`) de `REGLAS_NEGOCIO.md`. El código aplica validaciones complementarias en los servicios.
 2. Propón el cambio de esquema: colección/subcolección, campos en español sin tildes, tipos, obligatoriedad e ID del documento (IDs automáticos salvo `matches/{machoId_hembraId}` y `registros_pedigri/{numeroNormalizado}`).
 3. Justifica **embebido vs. referencia vs. subcolección**:
    - **Embebidos en `mascotas`:** `pedigri`, `salud`, `fotos`, `atributos_extra` (tamaño acotado, mismo ciclo de vida).
@@ -22,4 +22,4 @@ date_added: "2026-12-02"
 ## Prohibido
 - Guardar `edad_meses` fija (usar `fecha_nacimiento` y calcular edad al leer).
 - Arrays sin límite dentro de documentos (`mensajes` o `revisiones`).
-- Borrado físico (`delete()`): usar borrado lógico (`eliminado: true` con fecha y autor, condición cubierta por la regla integral RN-02).
+- Borrado físico (`delete()`): usar borrado lógico (`eliminado: true` con fecha y autor).
