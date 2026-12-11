@@ -10,7 +10,7 @@ export async function apiFetch(path, options = {}) {
     const token = await auth.currentUser.getIdToken();
     headers.set('Authorization', `Bearer ${token}`);
   } else if (isDemoLocal) {
-    const token = localStorage.getItem('woofly_demo_token');
+    const token = sessionStorage.getItem('woofly_demo_token');
     if (token) headers.set('Authorization', `Bearer ${token}`);
   }
 
