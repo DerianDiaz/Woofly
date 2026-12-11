@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { sendPasswordResetEmail, signInWithEmailAndPassword } from 'firebase/auth';
-import { auth } from '../lib/firebase.js';
+import { auth, authPersistenceReady } from '../lib/firebase.js';
 import { apiFetch } from '../lib/api.js';
 import { useAuth } from '../hooks/useAuth.jsx';
 import { CIUDADES, DEMO_USERS } from '../lib/catalogos.js';
@@ -29,7 +29,7 @@ export default function LoginPage() {
         method: 'POST',
         body: JSON.stringify({ email: correo }),
       });
-      localStorage.setItem('woofly_demo_token', res.token);
+      sessionStorage.setItem('woofly_demo_token', res.token);
       setUser({ uid: res.user.uid, email: res.user.email });
       setPerfil(res.user);
       navigate('/panel');
@@ -51,6 +51,7 @@ export default function LoginPage() {
     setLoading(true);
     try {
       if (!isFirebaseConfigured || !auth) throw new Error('Firebase no configurado en .env.');
+      await authPersistenceReady;
       await signInWithEmailAndPassword(auth, email.trim(), password);
       const perfil = await apiFetch('/usuarios/me');
       setPerfil(perfil);

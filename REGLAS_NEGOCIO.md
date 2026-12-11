@@ -10,7 +10,7 @@ Woofly permite registrar perros, presentar documentos de pedigrí para revisión
 
 | ID | Regla implementada | Código principal |
 |---|---|---|
-| RN-01 | Firebase Authentication administra cuentas por correo y contraseña. No se exige verificar el correo; cualquier cuenta con token válido y perfil activo puede operar. | src/pages/RegistroPage.jsx, server/middleware/auth.js |
+| RN-01 | Firebase Authentication administra cuentas por correo y contraseña con persistencia por pestaña. No se exige verificar el correo; cualquier cuenta con token válido y perfil activo puede operar. | src/lib/firebase.js, src/pages/RegistroPage.jsx, server/middleware/auth.js |
 | RN-02 | El registro público crea cuentas usuario. perfil_criador es descriptivo y no otorga permisos. | server/services/usuariosService.js |
 | RN-03 | Solo existen roles usuario y admin. El servidor establece Custom Claims y usuarios/{uid}.rol; el cliente no cambia rol ni estado. | usuariosService.js, scripts/set-user-role.js |
 | RN-04 | Una cuenta suspendida no usa rutas protegidas; sus mascotas dejan de ser elegibles y sus solicitudes pendientes se cancelan al suspenderla. | auth.js, adminService.js |

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { createUserWithEmailAndPassword } from 'firebase/auth';
-import { auth } from '../lib/firebase.js';
+import { auth, authPersistenceReady } from '../lib/firebase.js';
 import { apiFetch } from '../lib/api.js';
 import { useAuth } from '../hooks/useAuth.jsx';
 import { CIUDADES } from '../lib/catalogos.js';
@@ -37,7 +37,7 @@ export default function RegistroPage() {
           method: 'POST',
           body: JSON.stringify({ email: email.trim(), perfil: perfilPayload }),
         });
-        localStorage.setItem('woofly_demo_token', res.token);
+        sessionStorage.setItem('woofly_demo_token', res.token);
         setUser({ uid: res.user.uid, email: res.user.email });
         setPerfil(res.user);
         navigate('/panel');
@@ -48,6 +48,7 @@ export default function RegistroPage() {
         throw new Error('Firebase no configurado en .env.');
       }
 
+      await authPersistenceReady;
       const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
       const perfil = await apiFetch('/usuarios/me', {
         method: 'POST',

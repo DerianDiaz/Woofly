@@ -1,6 +1,11 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
-import { auth, isDemoLocal, isFirebaseConfigured } from '../lib/firebase.js';
+import {
+  auth,
+  authPersistenceReady,
+  isDemoLocal,
+  isFirebaseConfigured,
+} from '../lib/firebase.js';
 import { apiFetch } from '../lib/api.js';
 
 const AuthContext = createContext(null);
@@ -12,7 +17,7 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     if (isDemoLocal) {
-      const token = localStorage.getItem('woofly_demo_token');
+      const token = sessionStorage.getItem('woofly_demo_token');
       if (!token) {
         setLoading(false);
         return undefined;
@@ -22,7 +27,7 @@ export function AuthProvider({ children }) {
           setPerfil(data);
           setUser({ uid: data.uid, email: data.email });
         })
-        .catch(() => localStorage.removeItem('woofly_demo_token'))
+        .catch(() => sessionStorage.removeItem('woofly_demo_token'))
         .finally(() => setLoading(false));
       return undefined;
     }
@@ -32,24 +37,39 @@ export function AuthProvider({ children }) {
       return undefined;
     }
 
-    return onAuthStateChanged(auth, async (fbUser) => {
-      setUser(fbUser);
-      if (fbUser) {
-        try {
-          const data = await apiFetch('/usuarios/me');
-          setPerfil(data);
-        } catch {
-          setPerfil(null);
-        }
-      } else {
-        setPerfil(null);
-      }
-      setLoading(false);
-    });
+    let unsubscribe;
+    let cancelled = false;
+
+    authPersistenceReady
+      .then(() => {
+        if (cancelled) return;
+        unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
+          setUser(fbUser);
+          if (fbUser) {
+            try {
+              const data = await apiFetch('/usuarios/me');
+              setPerfil(data);
+            } catch {
+              setPerfil(null);
+            }
+          } else {
+            setPerfil(null);
+          }
+          setLoading(false);
+        });
+      })
+      .catch(() => {
+        setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+      unsubscribe?.();
+    };
   }, []);
 
   const logout = async () => {
-    localStorage.removeItem('woofly_demo_token');
+    sessionStorage.removeItem('woofly_demo_token');
     if (auth) await signOut(auth);
     setUser(null);
     setPerfil(null);

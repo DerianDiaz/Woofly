@@ -55,6 +55,7 @@ tests/unit/                 Pruebas unitarias
 | Estadísticas internas y auditoría | No | No | Sí |
 
 El registro público siempre crea usuario. perfil_criador no cambia permisos. El servidor asigna roles.
+Firebase Auth usa persistencia de sesión por pestaña para permitir cuentas diferentes abiertas en paralelo.
 
 ## Firestore
 
